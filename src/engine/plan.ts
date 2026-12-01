@@ -29,7 +29,16 @@ export const DEMO_STATION_BASES: Record<StationId, number> = {
 export const DEMO_RUN_PACE = 275 // 4:35/km, Riegel 10 km-equivalent pace of a 22:00 5 km
 
 /** Roxzone placeholder (venue-dependent; edit to your venue). */
-export const DEFAULT_ROXZONE: RoxzoneInput = { entrySec: 15, exitSec: 15, transitionSec: 10, congestionSec: 30 }
+export const DEFAULT_ROXZONE: RoxzoneInput = {
+  mode: 'time',
+  entrySec: 15,
+  exitSec: 15,
+  transitionSec: 10,
+  congestionSec: 30,
+  distancePerStationM: [60, 60, 60, 60, 60, 60, 60, 60],
+  movePaceSecPerKm: null,
+  venueId: null,
+}
 
 export function createPlan(
   divisionId: DivisionId,
@@ -55,7 +64,7 @@ export function createPlan(
     division,
     runs: Array.from({ length: 8 }, () => ({ basePaceSec: pace, fatigueAdjPct: 0, decayPct: 0, overrideSec: null })),
     stations,
-    roxzone: { ...(opts.roxzone ?? DEFAULT_ROXZONE) },
+    roxzone: structuredClone(opts.roxzone ?? DEFAULT_ROXZONE),
     controls: defaultControls(),
     athlete: defaultAthlete(),
     model: structuredClone(DEFAULT_MODEL),

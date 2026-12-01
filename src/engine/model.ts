@@ -50,6 +50,8 @@ export interface FatigueModelParams {
   quantityExponent: Record<StationId, number>
   /** Doubles: fraction of single-athlete station time (work split with partner + changeovers). */
   doublesStationFactor: number
+  /** Distance-mode Roxzone: how much slower than run base pace you move through the Roxzone (%). */
+  roxzonePacePenaltyPct: number
 }
 
 const v = (legs: number, grip: number, systemic: number): FatigueVector => ({ legs, grip, systemic })
@@ -105,6 +107,7 @@ export const DEFAULT_MODEL: FatigueModelParams = {
     wallBalls: 1.08,
   },
   doublesStationFactor: 0.6,
+  roxzonePacePenaltyPct: 30,
 }
 
 export type PacingStrategy = 'even' | 'fastStart' | 'conservative' | 'progressive' | 'custom'
@@ -150,14 +153,41 @@ export interface StationInput {
 }
 
 export interface RoxzoneInput {
+  /**
+   * 'time'     : entry + exit + transition seconds per station.
+   * 'distance' : venue Roxzone metres per station / Roxzone movement pace + transition seconds.
+   */
+  mode: 'time' | 'distance'
   /** Per station: run course -> station. */
   entrySec: number
   /** Per station: station -> run course. */
   exitSec: number
-  /** Per station: set-up / transition inside the station area. */
+  /** Per station: set-up / transition inside the station area (both modes). */
   transitionSec: number
   /** Total extra time for congestion / inefficiency. */
   congestionSec: number
+  /** Distance mode: Roxzone metres walked/jogged around each of the 8 stations (in + out). */
+  distancePerStationM: number[]
+  /** Distance mode: pace through the Roxzone (s/km). null = run 1 base pace x (1 + roxzonePacePenaltyPct). */
+  movePaceSecPerKm: number | null
+  /** Venue profile this Roxzone came from, if any. */
+  venueId: string | null
+  /** Internal multiplier on automatic Roxzone pace (used by what-if levers). */
+  roxzoneSpeedFactor?: number
+}
+
+/** Multiply every Roxzone time component by f (f < 1 = faster). */
+export function scaleRoxzone(r: RoxzoneInput, f: number): RoxzoneInput {
+  return {
+    ...r,
+    entrySec: r.entrySec * f,
+    exitSec: r.exitSec * f,
+    transitionSec: r.transitionSec * f,
+    congestionSec: r.congestionSec * f,
+    movePaceSecPerKm: r.movePaceSecPerKm == null ? null : r.movePaceSecPerKm * f,
+    // auto pace: scaling is applied through roxzoneSpeedFactor
+    roxzoneSpeedFactor: (r.roxzoneSpeedFactor ?? 1) * f,
+  }
 }
 
 export interface Controls {

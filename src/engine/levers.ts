@@ -2,7 +2,7 @@
  * Improvement "levers": pure plan transformations used by the target calculator and analytics.
  * Each lever applies a fractional improvement x (0.05 = 5% faster / smaller).
  */
-import type { RacePlan } from './model'
+import { scaleRoxzone, type RacePlan } from './model'
 import { clonePlan } from './plan'
 import { STATION_IDS, type StationId } from './standards'
 
@@ -30,13 +30,7 @@ export function improveStations(ids: readonly StationId[] = STATION_IDS): Lever 
 
 export const improveRoxzone: Lever = (plan, x) => {
   const p = clonePlan(plan)
-  const f = 1 - x
-  p.roxzone = {
-    entrySec: p.roxzone.entrySec * f,
-    exitSec: p.roxzone.exitSec * f,
-    transitionSec: p.roxzone.transitionSec * f,
-    congestionSec: p.roxzone.congestionSec * f,
-  }
+  p.roxzone = scaleRoxzone(p.roxzone, 1 - x)
   return p
 }
 

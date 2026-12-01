@@ -13,7 +13,7 @@ export interface AthleteProfile {
   targetSec: number | null
 }
 
-export type TestCategory = 'run_tt' | 'intervals' | 'hybrid_run' | 'station' | 'custom'
+export type TestCategory = 'run_tt' | 'intervals' | 'hybrid_run' | 'station' | 'stage_sim' | 'custom'
 
 export interface TestRecord {
   id: string
@@ -103,6 +103,8 @@ export function testLabel(t: TestRecord, stationName: (id: StationId) => string)
       return t.afterStationId ? `1 km after ${stationName(t.afterStationId)}` : '1 km hybrid run'
     case 'station':
       return t.stationId ? stationName(t.stationId) : 'Station test'
+    case 'stage_sim':
+      return `${Math.floor(t.splitsSec.length / 2)}-stage benchmark workout`
     case 'custom':
       return t.customName || 'Custom test'
   }
@@ -119,6 +121,8 @@ export function testKey(t: TestRecord): string {
       return `hybrid:${t.afterStationId}`
     case 'station':
       return `station:${t.stationId}`
+    case 'stage_sim':
+      return `stage_sim:${Math.floor(t.splitsSec.length / 2)}`
     case 'custom':
       return `custom:${t.customName.trim().toLowerCase()}`
   }

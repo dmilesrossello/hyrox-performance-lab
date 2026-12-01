@@ -17,13 +17,13 @@
  *                            the fatigue sensitivity, with recency weighting and shrinkage toward 1.
  *  6. Uncertainty          - Monte Carlo over input uncertainty (wider when data is missing or old).
  */
-import type { FatigueModelParams, RacePlan } from './model'
+import { scaleRoxzone, type FatigueModelParams, type RacePlan } from './model'
 import { changeDivision, clonePlan } from './plan'
 import { evaluateRace, isolatedTransitionSlowdownPct, scaledStationBase, type RaceResult } from './race'
 import type { RaceRecord, TestRecord } from './records'
 import { mulberry32, normal, percentile } from './random'
 import { STATION_IDS, STATION_META, type DivisionStandard, type StationId } from './standards'
-import { clamp } from './time'
+import { clamp, formatDuration as formatSec } from './time'
 
 export interface PredictionOptions {
   useCalibration: boolean
@@ -48,7 +48,7 @@ export interface PaceEstimate {
 
 export interface StationDerivation {
   baseSec: number
-  source: 'test' | 'manual'
+  source: 'test' | 'simulation' | 'manual'
   testDate?: string
   note: string
 }
@@ -60,6 +60,13 @@ export interface HybridDerivation {
   predictedPct: number
   factor: number
   date: string
+}
+
+export interface SimulationDerivation {
+  date: string
+  stages: number
+  stationsInferred: StationId[]
+  runs: { runIndex: number; observedPct: number; predictedPct: number; factor: number }[]
 }
 
 export interface CalibrationResult {
@@ -95,6 +102,7 @@ export interface PredictionResult {
   }
   stations: Record<StationId, StationDerivation>
   hybrid: HybridDerivation[]
+  simulation: SimulationDerivation | null
   calibration: CalibrationResult
   dataQuality: DataQuality
 }
@@ -156,7 +164,7 @@ export function buildPlanFromTests(
   basePlan: RacePlan,
   tests: TestRecord[],
   asOf: string,
-): Pick<PredictionResult, 'plan' | 'running' | 'stations' | 'hybrid'> {
+): Pick<PredictionResult, 'plan' | 'running' | 'stations' | 'hybrid' | 'simulation'> {
   const plan = clonePlan(basePlan)
   const model = plan.model
   // reset per-segment manual modifiers: the prediction is a clean baseline
@@ -214,6 +222,12 @@ export function buildPlanFromTests(
     }
   }
 
+  const sim = latest(tests.filter((t) => t.category === 'stage_sim' && t.splitsSec.filter((x) => x > 0).length >= 2))
+  const runKm = plan.division.runDistanceM / 1000
+  if (sim && sim.splitsSec[0] > 0) {
+    estimates.push({ source: `Benchmark workout Run 1 (${sim.date})`, paceSec: sim.splitsSec[0] / runKm, weight: 1 })
+  }
+
   let freshPaceSec = plan.runs[0].basePaceSec
   if (estimates.length) {
     const w = estimates.reduce((a, e) => a + e.weight, 0)
@@ -268,11 +282,51 @@ export function buildPlanFromTests(
     for (const h of hybrid) plan.athlete.runTransitionFactor[h.runIndex] = h.factor / pooled
   }
 
+  // ---- 4b. Multi-stage benchmark workout (first N run + station pairs in race order) ----
+  let simulation: SimulationDerivation | null = null
+  if (sim) {
+    const stages = clamp(Math.floor(sim.splitsSec.length / 2), 1, 8)
+    const doublesF = plan.division.format === 'doubles' ? model.doublesStationFactor : 1
+    let r = evaluateRace(plan)
+    const inferred: StationId[] = []
+    for (let i = 0; i < stages; i++) {
+      const id = STATION_IDS[i]
+      const actual = sim.splitsSec[2 * i + 1]
+      if (!(actual > 0)) continue
+      const cur = stations[id]
+      if (cur.source === 'manual' || (cur.testDate != null && sim.date > cur.testDate)) {
+        // remove the fatigue the model expects at this point to recover a fresh-equivalent base time
+        const implied = actual / (1 + r.stations[i].fatiguePct / 100) / doublesF
+        plan.stations[id].baseSec = implied
+        stations[id] = { baseSec: implied, source: 'simulation', testDate: sim.date, note: `Inferred from benchmark workout (${formatSec(actual)} at race position ${i + 1}).` }
+        inferred.push(id)
+      }
+    }
+    r = evaluateRace(plan)
+    const runs: SimulationDerivation['runs'] = []
+    for (let k = 1; k < stages; k++) {
+      const actual = sim.splitsSec[2 * k]
+      if (!(actual > 0)) continue
+      const observedPct = (actual / (freshPaceSec * runKm) - 1) * 100
+      const predictedPct = r.runs[k].fatiguePct
+      const factor = clamp(Math.max(observedPct, 0.5) / Math.max(predictedPct, 0.5), 0.25, 3)
+      runs.push({ runIndex: k, observedPct, predictedPct, factor })
+      plan.athlete.runTransitionFactor[k] *= Math.pow(factor, 0.7) // one observation: partial trust
+    }
+    if (runs.length) {
+      // runs after the benchmark's last stage inherit a damped pooled factor
+      const pooled = Math.pow(geoMean(runs.map((x) => x.factor)), 0.5)
+      for (let k = stages; k < 8; k++) plan.athlete.runTransitionFactor[k] *= pooled
+    }
+    simulation = { date: sim.date, stages, stationsInferred: inferred, runs }
+  }
+
   return {
     plan,
     running: { freshPaceSec, riegelExponent, riegelFitted, estimates, intervalDecayPct, enduranceFactor },
     stations,
     hybrid,
+    simulation,
   }
 }
 
@@ -345,15 +399,12 @@ export function calibrateWithRaces(plan: RacePlan, races: RaceRecord[], asOf: st
   next = clonePlan(next)
   next.runs.forEach((r) => (r.basePaceSec *= runFactor))
   for (const id of STATION_IDS) next.stations[id].baseSec *= stationFactor
-  next.roxzone.entrySec *= roxzoneFactor
-  next.roxzone.exitSec *= roxzoneFactor
-  next.roxzone.transitionSec *= roxzoneFactor
-  next.roxzone.congestionSec *= roxzoneFactor
+  next.roxzone = scaleRoxzone(next.roxzone, roxzoneFactor)
   notes.push(`${n} result(s) used, weighted by recency (half-life 180 days), races > simulations, shrunk toward no change.`)
   return { plan: next, calibration: { n, runFactor, stationFactor, roxzoneFactor, fatigueFactor, applied: true, notes } }
 }
 
-export function assessDataQuality(tests: TestRecord[], races: RaceRecord[], asOf: string, derived: Pick<PredictionResult, 'running' | 'stations' | 'hybrid'>): DataQuality {
+export function assessDataQuality(tests: TestRecord[], races: RaceRecord[], asOf: string, derived: Pick<PredictionResult, 'running' | 'stations' | 'hybrid' | 'simulation'>): DataQuality {
   const notes: string[] = []
   let score = 0
   const runTT = tests.filter((t) => t.category === 'run_tt' && t.condition === 'fresh')
@@ -364,12 +415,12 @@ export function assessDataQuality(tests: TestRecord[], races: RaceRecord[], asOf
   } else notes.push('No running time trial: running pace is your manual calculator value.')
   if (derived.running.intervalDecayPct != null) score += 5
   else notes.push('An 8 x 1 km interval session with splits improves the repeated-running estimate.')
-  const tested = STATION_IDS.filter((id) => derived.stations[id].source === 'test')
+  const tested = STATION_IDS.filter((id) => derived.stations[id].source !== 'manual')
   score += tested.length * 5
-  const untested = STATION_IDS.filter((id) => derived.stations[id].source !== 'test')
+  const untested = STATION_IDS.filter((id) => derived.stations[id].source === 'manual')
   if (untested.length) notes.push(`Untested stations: ${untested.map((id) => STATION_META[id].name).join(', ')}.`)
-  score += Math.min(15, derived.hybrid.length * 3)
-  if (!derived.hybrid.length) notes.push('No hybrid runs: fatigue uses model defaults. Test a 1 km run straight after a station.')
+  score += Math.min(15, derived.hybrid.length * 3 + (derived.simulation ? 4 + derived.simulation.runs.length * 2 : 0))
+  if (!derived.hybrid.length && !derived.simulation) notes.push('No hybrid data: fatigue uses model defaults. Do the 5-stage benchmark workout or a 1 km run straight after a station.')
   if (races.length) score += Math.min(15, races.length * 8)
   else notes.push('Log a HYROX race or full simulation to calibrate the model.')
   const allDates = [...tests.map((t) => t.date)]
@@ -402,7 +453,7 @@ export function predict(
   const rng = mulberry32(options.seed)
   const shrinkSigma = 1 / Math.sqrt(1 + calibration.n)
   const runSigma = (derived.running.riegelFitted ? 0.02 : derived.running.estimates.length ? 0.035 : 0.06) * shrinkSigma
-  const stationSigma = (id: StationId) => (derived.stations[id].source === 'test' ? 0.04 : 0.12) * shrinkSigma
+  const stationSigma = (id: StationId) => ({ test: 0.04, simulation: 0.06, manual: 0.12 })[derived.stations[id].source] * shrinkSigma
   const fatigueSigma = (derived.hybrid.length >= 3 ? 0.15 : derived.hybrid.length ? 0.22 : 0.3) * shrinkSigma
   const roxSigma = 0.2 * shrinkSigma
   const totals: number[] = []
@@ -415,7 +466,7 @@ export function predict(
     for (const id of STATION_IDS) p.stations[id].baseSec *= Math.max(0.5, 1 + normal(rng) * stationSigma(id))
     p.athlete.fatigueSensitivity *= Math.exp(normal(rng) * fatigueSigma)
     const roxF = Math.max(0.3, 1 + normal(rng) * roxSigma)
-    p.roxzone = { entrySec: p.roxzone.entrySec * roxF, exitSec: p.roxzone.exitSec * roxF, transitionSec: p.roxzone.transitionSec * roxF, congestionSec: p.roxzone.congestionSec * roxF }
+    p.roxzone = scaleRoxzone(p.roxzone, roxF)
     const r = evaluateRace(p)
     totals.push(r.totals.totalSec)
     for (const s of r.segments) segSamples[s.key].push(s.timeSec)
@@ -438,6 +489,7 @@ export function predict(
     running: derived.running,
     stations: derived.stations,
     hybrid: derived.hybrid,
+    simulation: derived.simulation,
     calibration,
     dataQuality: assessDataQuality(tests, races, options.asOf, derived),
   }

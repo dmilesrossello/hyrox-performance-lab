@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createPlan, changeDivision } from '../plan'
+import { createPlan, changeDivision, DEFAULT_ROXZONE } from '../plan'
 import { evaluateRace, isolatedTransitionSlowdownPct, scaledStationBase } from '../race'
 import { DIVISIONS, RACE_ORDER, STATION_IDS } from '../standards'
 import type { RacePlan } from '../model'
@@ -9,7 +9,7 @@ function flatPlan(): RacePlan {
   const p = createPlan('menOpen', { runPaceSec: 300 })
   p.controls.globalFatigue = 0
   for (const id of STATION_IDS) p.stations[id].baseSec = 200
-  p.roxzone = { entrySec: 10, exitSec: 10, transitionSec: 5, congestionSec: 20 }
+  p.roxzone = { ...DEFAULT_ROXZONE, entrySec: 10, exitSec: 10, transitionSec: 5, congestionSec: 20 }
   return p
 }
 
@@ -186,5 +186,30 @@ describe('fatigue model', () => {
     const b = evaluateRace(p)
     expect(a.totals.totalSec).toBe(b.totals.totalSec)
     expect(JSON.stringify(p)).toBe(snapshot)
+  })
+})
+
+describe('roxzone', () => {
+  it('distance mode uses metres x roxzone pace + transition', () => {
+    const p = flatPlan()
+    p.roxzone = { ...p.roxzone, mode: 'distance', distancePerStationM: [100, 100, 100, 100, 100, 100, 100, 200], movePaceSecPerKm: 400, transitionSec: 5 }
+    const r = evaluateRace(p)
+    expect(r.roxzoneByStationSec[0]).toBeCloseTo(45)
+    expect(r.roxzoneByStationSec[7]).toBeCloseTo(85)
+    expect(r.totals.roxzoneSec).toBeCloseTo(7 * 45 + 85 + 20)
+  })
+
+  it('auto roxzone pace follows run pace with the configured penalty', () => {
+    const p = flatPlan()
+    p.roxzone = { ...p.roxzone, mode: 'distance', distancePerStationM: Array(8).fill(100), movePaceSecPerKm: null, transitionSec: 0, congestionSec: 0 }
+    expect(evaluateRace(p).totals.roxzoneSec).toBeCloseTo(8 * 0.1 * 300 * 1.3)
+  })
+
+  it('longer roxzone venues are slower', () => {
+    const p = flatPlan()
+    p.roxzone = { ...p.roxzone, mode: 'distance', distancePerStationM: Array(8).fill(60) }
+    const short = evaluateRace(p).totals.totalSec
+    p.roxzone.distancePerStationM = Array(8).fill(120)
+    expect(evaluateRace(p).totals.totalSec).toBeGreaterThan(short)
   })
 })

@@ -1,122 +1,89 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from 'react'
+import { StoreProvider, useStore } from './state/store'
+import { Calculator } from './views/Calculator'
+import { Testing } from './views/Testing'
+import { Prediction } from './views/Prediction'
+import { Scenarios } from './views/Scenarios'
+import { Analytics } from './views/Analytics'
+import { Target } from './views/Target'
+import { Benchmarks } from './views/Benchmarks'
+import { DataSettings } from './views/DataSettings'
+import { formatDuration } from './engine/time'
 
-function App() {
-  const [count, setCount] = useState(0)
+const TABS = [
+  { id: 'calculator', label: 'Race Calculator' },
+  { id: 'testing', label: 'Testing' },
+  { id: 'prediction', label: 'Prediction' },
+  { id: 'scenarios', label: 'Scenarios' },
+  { id: 'analytics', label: 'Analytics' },
+  { id: 'target', label: 'Target' },
+  { id: 'benchmarks', label: 'Benchmarks' },
+  { id: 'data', label: 'Data & Model' },
+] as const
 
+function readHash(): string {
+  const h = window.location.hash.replace('#', '')
+  return TABS.some((t) => t.id === h) ? h : 'calculator'
+}
+
+function Shell() {
+  const [tab, setTab] = useState(readHash)
+  const { result, prediction } = useStore()
+  useEffect(() => {
+    const on = () => setTab(readHash())
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [])
+  const goTo = (t: string) => {
+    window.location.hash = t
+    setTab(t)
+    window.scrollTo({ top: 0 })
+  }
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
+    <div className="app">
+      <header className="topbar">
+        <div className="brand">
+          <div className="logo" aria-hidden>
+            <svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 18 L9 6 L13 14 L16 9 L21 18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" /></svg>
+          </div>
+          <div>
+            <div className="brand-name">HYROX PERFORMANCE LAB</div>
+            <div className="brand-tag">Understand your fitness. Predict your race. Find your next level.</div>
+          </div>
         </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
+        <div className="topbar-stats">
+          <div><span className="muted small">Calculator</span><strong className="mono">{formatDuration(result.totals.totalSec, { forceHours: true })}</strong></div>
+          <div><span className="muted small">Predicted</span><strong className="mono">{formatDuration(prediction.realistic.totals.totalSec, { forceHours: true })}</strong></div>
         </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      </header>
+      <nav className="tabs" aria-label="Sections">
+        {TABS.map((t) => (
+          <button key={t.id} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => goTo(t.id)}>
+            {t.label}
+          </button>
+        ))}
+      </nav>
+      <main className="content">
+        {tab === 'calculator' && <Calculator />}
+        {tab === 'testing' && <Testing />}
+        {tab === 'prediction' && <Prediction goTo={goTo} />}
+        {tab === 'scenarios' && <Scenarios goTo={goTo} />}
+        {tab === 'analytics' && <Analytics />}
+        {tab === 'target' && <Target />}
+        {tab === 'benchmarks' && <Benchmarks />}
+        {tab === 'data' && <DataSettings />}
+      </main>
+      <footer className="footer small muted">
+        Independent tool, not affiliated with HYROX. Predictions are model estimates with stated assumptions. Data stays in your browser.
+      </footer>
+    </div>
   )
 }
 
-export default App
+export default function App() {
+  return (
+    <StoreProvider>
+      <Shell />
+    </StoreProvider>
+  )
+}

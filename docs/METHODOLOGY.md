@@ -1,0 +1,115 @@
+# Prediction methodology
+
+HYROX Performance Lab predicts a race from timed training samples. This page explains every step
+and labels what is evidence, what is a standard formula, and what is a model assumption.
+
+All code lives in `src/engine/` and has no UI dependencies.
+
+## 1. Race structure
+
+8 x 1 km runs alternating with 8 stations, in rulebook order (SkiErg 1,000 m, Sled Push 50 m,
+Sled Pull 50 m, Burpee Broad Jumps 80 m, Row 1,000 m, Farmers Carry 200 m, Sandbag Lunges 100 m,
+Wall Balls 100 reps), plus the Roxzone. Loads per division come from the HYROX 25/26 Singles and
+Doubles rulebooks (`src/engine/standards.ts`). Each value has a verification flag: read verbatim,
+confirmed by a secondary publication, or an unverified placeholder (Mixed Doubles loads). Standards
+are copied into every plan so they can be edited if the rules change.
+
+## 2. Fresh running pace (standard formula)
+
+Running time trials are **not** converted one-to-one. Times are fitted with the Riegel power law
+`T = a * d^b` (Riegel 1981). With two or more distances, `b` is fitted to the athlete (clamped
+1.01-1.15); with one, the published default `b = 1.06` is used. Fresh HYROX run pace is the
+Riegel-predicted pace at a reference distance (default 10 km, editable), because HYROX running is
+8 km spread across a 60-120 minute effort.
+
+Other pace estimates are blended in (weighted mean):
+- 8 x 1 km interval average + 5% (assumption, editable: intervals have rest).
+- Run 1 of a multi-stage benchmark workout.
+
+## 3. Aerobic endurance factor
+
+The fitted Riegel exponent relative to 1.06 and the fade across interval reps (assumption: 3% fade is
+typical, each extra 1% adds 10%) set an **endurance factor** that scales how fast systemic fatigue
+accumulates.
+
+## 4. Station base times
+
+The most recent test of each station, scaled to race standard:
+- load: `t x (race load / test load)^k` (k = 1.0 sleds, 0.6 farmers and wall balls, 0.4 lunges)
+- distance or reps: `t x (race qty / test qty)^e` (e = 1.0-1.08)
+- fatigued tests are assumed 5% slower than fresh.
+
+All exponents are assumptions and editable in **Data & Model**. Untested stations use the athlete's
+manual estimate and widen the uncertainty.
+
+## 5. Fatigue model (model assumption, transparent and editable)
+
+Fatigue is a three-part state: **legs, grip, systemic**.
+
+```
+after each segment:  F[d] = F[d] x retention[d]^recoveryCapacity + load[segment][d] x minutes x intensity
+segment slowdown %:  sum_d susceptibility[segment][d] x F[d]  x global x run/station slider x sensitivity x per-segment adj
+```
+
+- A sled push loads legs heavily, so the next run slows more than after a SkiErg.
+- Grip builds through SkiErg, sled pull and row, which hurts the farmers carry.
+- Legs recover faster between segments (retention 0.55) than systemic fatigue (0.93), so the run
+  after a grip-dominant farmers carry recovers relative to the run after the row.
+- Running faster than base pace costs more (intensity = (base / actual pace)^2), so a fast start
+  causes more fatigue later. Pacing patterns: consistent, fast start, conservative start, progressive,
+  custom.
+- Breaks add rest time and allow partial recovery.
+
+The defaults were hand-tuned so a typical recreational athlete shows the qualitative pattern reported by
+Brandt et al. (2025), where runs 5, 6 and 8 were the slowest in a simulated race. **They are not fitted
+to a large dataset.** Every coefficient is editable.
+
+## 6. Personalisation from hybrid data
+
+- **Hybrid runs** (1 km straight after one station): observed slowdown vs fresh pace is divided by the
+  model's predicted slowdown for that transition. The ratio becomes a per-transition factor, and the
+  pooled ratio (shrunk toward 1 while data is sparse) becomes the athlete's fatigue sensitivity.
+- **Multi-stage benchmark workout** (first N run + station pairs in race order, recommended N = 5):
+  for untested stations, a fresh-equivalent base is inferred by removing the fatigue the model expects
+  at that race position. Each run's observed slowdown vs the model's in-race prediction adjusts that
+  run's factor (partially, 0.7 power), and later runs inherit a damped pooled factor.
+- **Erg files**: Concept2 or generic CSV pieces become SkiErg / Row station tests.
+
+## 7. Race calibration
+
+Each logged race or full simulation compares actual vs predicted:
+- run splits recalibrate fatigue sensitivity (observed vs predicted decay across runs 2-8);
+- run, station and Roxzone totals give level factors (log-ratio averages);
+- weights: half-life 180 days, races 1.0, simulations 0.7, other divisions 0.5;
+- shrinkage toward no change: `f = 1 + (mean - 1) x n / (n + 1)`.
+
+## 8. Uncertainty
+
+A seeded Monte Carlo (300 runs) perturbs running level, each station, fatigue sensitivity and Roxzone,
+with spreads that depend on data quality (tested vs untested, number of hybrid tests, number of races).
+**Optimistic = P10, conservative = P90, realistic = the deterministic central estimate.** This is
+model uncertainty from your inputs, not a validated statistical confidence interval.
+
+## 9. Roxzone
+
+Two modes: direct times (entry + exit + transition per station + congestion), or venue distance
+(metres per station / Roxzone pace + set-up). Roxzone pace defaults to run pace + 30% (assumption).
+No official Roxzone distances are published; the generic default of 95 m per station comes from
+a ~760 m whole-race estimate quoted by Kracey (citing Rox Lyfe). Spanish 26/27 events are listed as
+venue profiles with metres left for the athlete to measure.
+
+## 10. Target calculator and opportunities
+
+Targets are solved by bisection **through the full model**, so improving a station also shortens the
+runs after it. Improvement opportunities report the total saving per minute removed from each area,
+including that fatigue knock-on.
+
+## Sources
+
+- HYROX 25/26 Singles Rulebook R1: https://hyroxdach.com/wp-content/uploads/2025/06/25_26-Singles-Rulebook_en_R1.pdf
+- HYROX 25/26 Doubles Rulebook R1: https://hyrox.co.in/wp-content/uploads/2025/06/25-26-Doubles-Rulebook_en_R1.pdf
+- Brandt T, Ebel C, Lebahn C, Schmidt A. Acute physiological responses and performance determinants in Hyrox. Front Physiol 2025;16:1519240. https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2025.1519240/full
+- Box Life Magazine, 700,000 HYROX results analysed (pyrox data): https://boxlifemagazine.com/700000-hyrox-results-analysed-here-is-exactly-where-your-finish-time-actually-ranks/
+- Kracey, HYROX Roxzone (HyroxDataLab Utrecht analysis): https://kracey.com/blog/hyrox-roxzone
+- anabelavila.com Spanish HYROX event pages: https://anabelavila.com/en/hyrox/valencia/ and https://anabelavila.com/en/hyrox/madrid
+- Riegel PS. Athletic records and human endurance. American Scientist 1981;69:285-290.

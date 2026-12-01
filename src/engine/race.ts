@@ -51,6 +51,8 @@ export interface RaceResult {
   runs: SegmentResult[]
   stations: SegmentResult[]
   roxzonePerStationSec: number
+  /** Roxzone time attributed to each of the 8 stations (in + out + transition). */
+  roxzoneByStationSec: number[]
   roxzoneCongestionSec: number
   totals: RaceTotals
   /** Fatigue state after each segment, 16 entries. */
@@ -73,6 +75,28 @@ export function scaledStationBase(plan: RacePlan, id: StationId): number {
   return t
 }
 
+/** Roxzone pace (s/km) used in distance mode. */
+export function roxzoneMovePace(plan: RacePlan): number {
+  const r = plan.roxzone
+  if (r.movePaceSecPerKm != null) return r.movePaceSecPerKm
+  const runPace = plan.runs[0].basePaceSec + plan.controls.runPaceDeltaSec
+  return runPace * (1 + plan.model.roxzonePacePenaltyPct / 100) * (r.roxzoneSpeedFactor ?? 1)
+}
+
+/** Roxzone seconds per station, including the global what-if delta spread evenly. */
+export function roxzoneByStation(plan: RacePlan): number[] {
+  const r = plan.roxzone
+  const delta = plan.controls.roxzoneDeltaSec / 8
+  const pace = roxzoneMovePace(plan)
+  return Array.from({ length: 8 }, (_, i) => {
+    const base =
+      r.mode === 'distance'
+        ? ((r.distancePerStationM[i] ?? r.distancePerStationM[0] ?? 0) / 1000) * pace + r.transitionSec
+        : r.entrySec + r.exitSec + r.transitionSec
+    return Math.max(0, base + delta)
+  })
+}
+
 export function pacingOffsets(plan: RacePlan): number[] {
   const p = plan.controls.pacing
   return p === 'custom' ? plan.controls.customPacingPct : PACING_PROFILES[p]
@@ -89,9 +113,9 @@ export function evaluateRace(plan: RacePlan): RaceResult {
   const doubles = plan.division.format === 'doubles'
   const runDistKm = plan.division.runDistanceM / 1000
 
-  const rox = plan.roxzone
-  const roxPerStation = Math.max(0, rox.entrySec + rox.exitSec + rox.transitionSec + controls.roxzoneDeltaSec / 8)
-  const roxCongestion = Math.max(0, rox.congestionSec)
+  const roxByStation = roxzoneByStation(plan)
+  const roxPerStation = roxByStation.reduce((a, b) => a + b, 0) / 8
+  const roxCongestion = Math.max(0, plan.roxzone.congestionSec)
 
   let F: FatigueVector = { legs: 0, grip: 0, systemic: 0 }
   const segments: SegmentResult[] = []
@@ -176,7 +200,7 @@ export function evaluateRace(plan: RacePlan): RaceResult {
       const restSteps = rest / 60
       for (const d of DIMS) F[d] *= Math.pow(retention[d], restSteps * 0.5)
     }
-    clock += roxPerStation + time
+    clock += roxByStation[i] + time
     segments.push({
       key: id,
       kind: 'station',
@@ -209,6 +233,7 @@ export function evaluateRace(plan: RacePlan): RaceResult {
     runs,
     stations,
     roxzonePerStationSec: roxPerStation,
+    roxzoneByStationSec: roxByStation,
     roxzoneCongestionSec: roxCongestion,
     totals: {
       runSec,
