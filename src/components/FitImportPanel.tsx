@@ -12,14 +12,14 @@ const pctText = (v: number | null, good = 5) =>
   v == null ? { text: 'n/a', tone: undefined } : { text: `${v >= 0 ? '+' : ''}${v.toFixed(1)}%`, tone: v <= good ? ('good' as const) : ('bad' as const) }
 
 export function FitImportPanel({ onDone, track }: { onDone: () => void; track: (label: string) => void }) {
-  const { update, data } = useStore()
+  const { update, data, plan } = useStore()
   const [act, setAct] = useState<FitActivity | null>(null)
   const [roles, setRoles] = useState<LapRole[]>([])
   const [fileName, setFileName] = useState('')
   const [err, setErr] = useState<string | null>(null)
 
   const analysis = useMemo(() => (act ? analyseFit(act, roles) : null), [act, roles])
-  const tests = useMemo(() => (act && analysis ? fitToTests(act, analysis, fileName) : []), [act, analysis, fileName])
+  const tests = useMemo(() => (act && analysis ? fitToTests(act, analysis, fileName, roles, plan.division.runDistanceM) : []), [act, analysis, fileName, roles, plan.division.runDistanceM])
   const hrSeries = useMemo(() => {
     if (!act) return []
     const step = Math.max(1, Math.floor(act.records.length / 300))
@@ -72,7 +72,7 @@ export function FitImportPanel({ onDone, track }: { onDone: () => void; track: (
               </ResponsiveContainer>
             </div>
           )}
-          <p className="small muted">Check what each lap was. Runs are detected from speed and distance; in a run / station / run pattern the stations are labelled in race order.</p>
+          <p className="small muted">Check what each lap was. Runs are detected from speed and distance; in a run / station / run pattern the stations are labelled in race order. Run, SkiErg, Run, Sled Push... from the start is saved as a benchmark workout.</p>
           <div className="table-wrap">
             <table className="data-table compact">
               <thead><tr><th>Lap</th><th>What</th><th>Time</th><th>Distance</th><th>Pace</th><th>Avg HR</th></tr></thead>
@@ -120,7 +120,7 @@ export function FitImportPanel({ onDone, track }: { onDone: () => void; track: (
             </button>
             <span className="small muted">
               {tests.length
-                ? tests.map((t) => (t.category === 'intervals' ? `${t.splitsSec.length} x run laps` : `run after ${STATION_META[t.afterStationId!].short}`)).join(' · ')
+                ? tests.map((t) => (t.category === 'stage_sim' ? `${t.reps}-stage benchmark workout (stations in race order, with heart rate per stage)` : t.category === 'intervals' ? `${t.splitsSec.length} x run laps` : `run after ${STATION_META[t.afterStationId!].short}`)).join(' · ')
                 : 'Durability metrics only (no usable run laps).'}
               . Decoupling and drift feed your endurance factor.
             </span>

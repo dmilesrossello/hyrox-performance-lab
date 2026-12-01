@@ -149,6 +149,9 @@ export interface Workspace {
   activeId: string
   athletes: AthleteEntry[]
   team: TeamSettings
+  /** Doubles team: automatic and saved predictions, and logged team results (accuracy study). */
+  teamSnapshots: PredictionSnapshot[]
+  teamResults: RaceRecord[]
 }
 
 export const TEAM_ID = 'team'
@@ -170,6 +173,8 @@ export function defaultWorkspace(first?: AppData): Workspace {
       { id: 'diego', data: athleteData('Diego') },
     ],
     team: defaultTeam(['danny', 'diego']),
+    teamSnapshots: [],
+    teamResults: [],
   }
 }
 
@@ -190,5 +195,7 @@ export function migrateWorkspace(raw: unknown): Workspace {
     activeId: r.activeId === TEAM_ID || ids.includes(r.activeId ?? '') ? r.activeId! : ids[0],
     athletes,
     team: { ...t, shareA: { ...(t.shareA ?? {}) }, divisionId: (t.divisionId ?? 'doublesMen') as DivisionId },
+    teamSnapshots: Array.isArray(r.teamSnapshots) ? r.teamSnapshots : [],
+    teamResults: Array.isArray(r.teamResults) ? r.teamResults : [],
   }
 }

@@ -121,6 +121,13 @@ Saving converts plain run laps to an interval test, or, in a session with statio
 station to a hybrid-run test. Decoupling (or drift) feeds the endurance factor: assumption 5% is typical,
 each 1% above adds 4% to how fast systemic fatigue builds, clamped to 0.8-1.3.
 
+### Watch files as benchmark workouts
+
+Laps in the order run, SkiErg, run, sled push... (from the start, short distance-less laps under 45 s
+treated as rest) are saved as one benchmark workout: run laps scaled to the race run distance, station
+laps as station times, with average heart rate per station and run stored in `fit.stationHr` /
+`fit.runHr` (recorded, not yet used in formulas).
+
 ## 12. Doubles team
 
 `src/engine/team.ts` combines two athletes' own predictions:
@@ -133,6 +140,14 @@ each 1% above adds 4% to how fast systemic fatigue builds, clamped to 0.8-1.3.
   splits add a penalty of 0.5 x the work imbalance (the busier partner rests less; assumption).
 - Fatigue uses the more fatigue-prone partner's factors. The range carries over the partners' average
   relative uncertainty.
+
+## 13. Accuracy study
+
+`src/engine/accuracy.ts`. Automatic snapshots (at most one per day when the prediction changes, at least
+weekly) store model version, inputs counts, finish range and all 16 segments with P10/P90. For each
+logged result, snapshots from 1-183 days before it (same division) are paired with it: error =
+predicted - actual, MAE, bias, P10-P90 coverage, by horizon (1-7, 8-28, 29-56, 57-183 days), by model
+version, and per segment for races with splits. Team snapshots and results are stored on the workspace.
 
 ## Sources
 

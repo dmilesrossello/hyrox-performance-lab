@@ -44,6 +44,9 @@ export const OTHER_ASSUMPTIONS: { label: string; value: string; kind: Kind; text
   { label: 'Uncertainty spreads', value: 'see section 10', kind: 'assumption', text: 'Spread of each input in the 300 simulated races, based on how well each input is measured.' },
   { label: 'Doubles uneven-split cost', value: '0.5', kind: 'assumption', text: 'Extra station time per unit of work imbalance between partners (the busier one rests less).' },
   { label: 'Generic Roxzone distance', value: '95 m per station', kind: 'assumption', text: 'Used for venues without measured metres, from a whole-race estimate of about 760 m.' },
+  { label: 'Snapshot rule', value: '1 a day, 1 a week minimum', kind: 'assumption', text: 'Automatic predictions are saved at most once a day when anything changes, and at least weekly when the app is opened.' },
+  { label: 'Accuracy window', value: '6 months', kind: 'assumption', text: 'Predictions made up to 183 days before a race are compared with its result.' },
+  { label: 'Short lap = rest', value: 'under 45 s, no distance', kind: 'assumption', text: 'In watch files, a quick lap press without distance (e.g. in the Roxzone) is treated as rest, not a station.' },
   { label: 'Stale test age', value: '120 days', kind: 'assumption', text: 'Tests older than this lower the data-confidence score.' },
 ]
 
@@ -55,6 +58,14 @@ export interface ChangelogEntry {
 
 /** Newest first. Add an entry whenever the engine changes. */
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    date: '2026-12-01',
+    version: '1.3',
+    changes: [
+      'Watch files from a run / station session in race order are saved as a benchmark workout, with heart rate per stage (section 8).',
+      'Automatic prediction snapshots and the Accuracy page (section 15).',
+    ],
+  },
   {
     date: '2026-12-01',
     version: '1.2',

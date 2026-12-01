@@ -50,6 +50,9 @@ export interface FitMetrics {
   cardiacDriftPct: number | null
   /** Pace fade, last two vs first two run laps (%). */
   fadePct: number | null
+  /** Benchmark workouts: average heart rate in each station and each run (recorded for analysis). */
+  stationHr?: Partial<Record<StationId, number>>
+  runHr?: (number | null)[]
 }
 
 export interface RaceRecord {
@@ -77,6 +80,15 @@ export interface PredictionSnapshot {
   runSec: number
   stationSec: number
   roxzoneSec: number
+  /** Saved automatically (accuracy study) rather than by hand. */
+  auto?: boolean
+  /** White paper / model version that produced it. */
+  modelVersion?: string
+  dataQualityScore?: number
+  testCount?: number
+  raceCount?: number
+  /** Every segment: realistic time and P10-P90 range (s). */
+  segments?: { key: string; p50: number; p10: number; p90: number }[]
 }
 
 export function newId(prefix = 'id'): string {

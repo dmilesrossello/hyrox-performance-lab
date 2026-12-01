@@ -102,6 +102,29 @@ describe('FIT files', () => {
     expect(tests[0].fit?.fileName).toBe('sim.fit')
   })
 
+  it('saves a run / station sequence in race order as a benchmark workout', () => {
+    const laps = [
+      { d: 1000, s: 240, hr: 160 }, { d: 0, s: 270, hr: 170 },
+      { d: 1000, s: 260, hr: 168 }, { d: 0, s: 180, hr: 175 },
+      { d: 1000, s: 276, hr: 172 }, { d: 0, s: 30, hr: 150 }, { d: 0, s: 260, hr: 174 },
+      { d: 1000, s: 290, hr: 175 },
+    ]
+    const act = parseFit(makeFit(laps))
+    const roles = guessRoles(act)
+    // the short lap before the sled pull is treated as rest; stations are labelled in race order
+    expect(roles).toEqual(['run', 'skierg', 'run', 'sledPush', 'run', 'rest', 'sledPull', 'run'])
+    const [t, ...rest] = fitToTests(act, analyseFit(act, roles), 'bench.fit', roles)
+    expect(rest).toHaveLength(0)
+    expect(t.category).toBe('stage_sim')
+    expect(t.reps).toBe(3)
+    expect(t.splitsSec).toEqual([240, 270, 260, 180, 276, 260])
+    expect(t.fit?.stationHr).toEqual({ skierg: 170, sledPush: 175, sledPull: 174 })
+    // the benchmark feeds the prediction: inferred station times and run fatigue factors
+    const d = buildPlanFromTests(createPlan('menOpen'), [t], '2026-12-01')
+    expect(d.simulation?.stages).toBe(3)
+    expect(d.stations.sledPush.source).toBe('simulation')
+  })
+
   it('turns plain run laps into intervals with fade and cardiac drift', () => {
     const laps = [240, 242, 245, 250, 252, 256].map((s, i) => ({ d: 1000, s, hr: 160 + i * 2 }))
     const act = parseFit(makeFit(laps))

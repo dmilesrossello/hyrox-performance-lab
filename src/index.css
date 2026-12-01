@@ -334,3 +334,4 @@ details.more > summary { cursor: pointer; color: var(--text-2); font-size: 13px;
   .wp-body { padding: 4px 16px 16px; }
   .wp-cols { columns: 1; }
 }
+.section-h { font-size: 16px; margin-top: 8px; }

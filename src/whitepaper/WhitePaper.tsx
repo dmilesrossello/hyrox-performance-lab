@@ -22,6 +22,7 @@ const SECTIONS = [
   ['team', 'Doubles team'],
   ['target', 'Targets and biggest gains'],
   ['quality', 'Data confidence'],
+  ['accuracy', 'Measuring accuracy'],
   ['register', 'Assumptions register'],
   ['limits', 'Limitations'],
   ['sources', 'Sources'],
@@ -88,7 +89,7 @@ export function WhitePaper() {
           <ul>
             <li><Tag kind="standard" /> official HYROX race distances, weights and order.</li>
             <li><Tag kind="source" /> a formula or figure from published research or a named dataset.</li>
-            <li><Tag kind="assumption" /> our own estimate where no good published number exists. These are editable in Settings and listed in section 15.</li>
+            <li><Tag kind="assumption" /> our own estimate where no good published number exists. These are editable in Settings and listed in section 16.</li>
           </ul>
           <p>The flow is: <strong>tests → fresh ability</strong> (how fast you are when not tired) → <strong>fatigue model</strong> (how much each segment slows you given what came before) → <strong>race time</strong> → <strong>range</strong> (how sure we are).</p>
         </S>
@@ -130,7 +131,7 @@ from watch files: 1 + (decoupling% - 5) / 25             limits 0.8 - 1.3`}</F>
           <p>Each station's fresh time comes from your latest test of that station. If you tested a different weight or distance from the race standard, it is rescaled <Tag kind="assumption" />:</p>
           <F>{`fresh time = test time x (race amount / test amount) ^ q
                      x (race weight / test weight) ^ w
-q and w are set per station (section 15).
+q and w are set per station (section 16).
 A test done tired is reduced by ${m.fatiguedTestPenaltyPct}%.`}</F>
           <p>Untested stations use the manual estimate on the Prediction page. A multi-stage benchmark workout can also supply station times (section 7).</p>
           <You>
@@ -167,7 +168,7 @@ time     = ${formatDuration(ex.baseSec)} fresh x ${(1 + ex.fatiguePct / 100).toF
           <F>{`factor = your slowdown % / model's expected slowdown %        (limits 0.25 - 3)
 fatigue sensitivity = (geometric mean of factors) ^ (n / (n + 2))`}</F>
           <p>The power n/(n+2) pulls you toward the default while you have few tests <Tag kind="assumption" />. Each run also keeps its own factor relative to that average.</p>
-          <p><strong>Benchmark workout</strong> (e.g. 5 stages: run + SkiErg, run + sled push, ...). The model removes the fatigue it expects at each position to recover fresh station times, then compares each run's slowdown with the model's, moving that run's factor 70% of the way (one session is only partial evidence) <Tag kind="assumption" />.</p>
+          <p><strong>Benchmark workout</strong> (e.g. 5 stages: run + SkiErg, run + sled push, ...). Enter the splits by hand, or upload the watch file with a lap press for every run and station: it is read straight into a benchmark workout (section 8). The model removes the fatigue it expects at each position to recover fresh station times, then compares each run's slowdown with the model's, moving that run's factor 70% of the way (one session is only partial evidence) <Tag kind="assumption" />.</p>
           <You>
             Fatigue sensitivity <strong>{p.plan.athlete.fatigueSensitivity.toFixed(2)}x</strong>.
             {p.hybrid.length ? <ul>{p.hybrid.map((h) => <li key={h.afterStationId}>After {STATION_META[h.afterStationId].name}: you {h.observedPct.toFixed(1)}%, model {h.predictedPct.toFixed(1)}% → {h.factor.toFixed(2)}x</li>)}</ul> : ' No hybrid runs yet.'}
@@ -183,7 +184,13 @@ fatigue sensitivity = (geometric mean of factors) ^ (n / (n + 2))`}</F>
             <li><strong>Run fade</strong>: pace of the last two run laps vs the first two.</li>
             <li><strong>Run after station</strong>: each run straight after a station vs your first run.</li>
           </ul>
-          <p>Saving turns plain run laps into an interval test, or in a session with stations, into hybrid-run tests (section 7). Decoupling feeds the endurance factor (section 4).</p>
+          <p>What is saved depends on the session:</p>
+          <ul>
+            <li><strong>Benchmark workout</strong>: laps going run, SkiErg, run, sled push... in race order (short lap presses without distance count as rest) become one benchmark workout. Each run is scaled to the race distance; each station time is the lap time. That gives fatigued station times and real run-after-station slowdown, which section 7 turns into fresh station times and personal fatigue factors. The average heart rate of each station and run is stored with it.</li>
+            <li><strong>Other sessions with stations</strong>: each run straight after a station becomes a hybrid-run test.</li>
+            <li><strong>Plain run laps</strong>: an interval test.</li>
+          </ul>
+          <p>Decoupling, or cardiac drift across the runs when there is no continuous data, feeds the endurance factor (section 4). Heart rate per station is recorded but not yet used in the formulas: once enough sessions exist it can show which stations cost you most, and that would be added here first <Tag kind="assumption" />.</p>
           <You>{data.tests.filter((t) => t.fit).length} watch file(s) saved. {p.running.decouplingPct != null ? `Latest decoupling or drift: ${p.running.decouplingPct.toFixed(1)}%.` : ''}</You>
         </S>
 
@@ -241,7 +248,19 @@ Low < 25 ≤ Fair < 50 ≤ Good < 75 ≤ High`}</F>
           <You>{p.dataQuality.label}, {p.dataQuality.score}/100.</You>
         </S>
 
-        <S id="register" n={15}>
+        <S id="accuracy" n={15}>
+          <p>The app saves its prediction automatically: once a day when anything that affects it changes, and at least once a week when you open the app. You can also save one by hand. Each snapshot stores the date, the model version (this white paper's version), the division, the finish time and range, all 16 segments with their ranges, the data-confidence score and how many tests and races it was built from. The team prediction is saved the same way.</p>
+          <p>When a race result is logged, every snapshot from the 6 months before it (same division) is paired with the result:</p>
+          <F>{`error      = predicted - actual         (positive = the model was too slow)
+avg error  = average of |error|, in time and % of the result
+bias       = average of error           (does the model lean one way?)
+in range   = share of results between the optimistic and conservative times (should be about 80%)`}</F>
+          <p>These are shown for the last prediction before each race, and separately for predictions made in race week, 2-4 weeks, 1-2 months and 2-6 months ahead, so you can see how early the prediction becomes reliable. Results are also split by model version, to check whether changes helped, and by segment when a race is logged with splits.</p>
+          <p>A caveat: with two athletes and a few races a season, this measures how far off the model is and which way it leans. It cannot statistically prove accuracy; that needs many more races. All snapshots can be exported as CSV for a fuller study.</p>
+          <You>{data.predictions.length} prediction(s) saved for {name}, {data.races.length} result(s) logged. Team: {workspace.teamSnapshots.length} prediction(s), {workspace.teamResults.length} result(s).</You>
+        </S>
+
+        <S id="register" n={16}>
           <p>Every model setting, its current value, and what kind of number it is. Edit them in Settings; this table always shows the live values.</p>
           <div className="table-wrap">
             <table className="data-table">
@@ -258,7 +277,7 @@ Low < 25 ≤ Fair < 50 ≤ Good < 75 ≤ High`}</F>
           </div>
         </S>
 
-        <S id="limits" n={16}>
+        <S id="limits" n={17}>
           <ul>
             <li>The fatigue numbers are hand-tuned, not fitted to a large dataset. Your hybrid tests and races correct them for you.</li>
             <li>Per-station split benchmarks for other athletes could not be sourced, so "weakness" is judged by fatigue cost, not by comparison with others.</li>
@@ -269,7 +288,7 @@ Low < 25 ≤ Fair < 50 ≤ Good < 75 ≤ High`}</F>
           </ul>
         </S>
 
-        <S id="sources" n={17}>
+        <S id="sources" n={18}>
           <ul>
             <li>HYROX 25/26 Singles and Doubles Rulebooks R1: race order, distances and weights.</li>
             <li>Riegel, P. S. (1981). Athletic records and human endurance. American Scientist 69(3).</li>

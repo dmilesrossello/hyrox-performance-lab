@@ -1,7 +1,8 @@
-import { useMemo } from 'react'
-import { athletePrediction, useStore } from '../state/store'
+import { useMemo, useState } from 'react'
+import { athletePrediction, teamPredictionFor, useStore } from '../state/store'
 import { Card, Info, NumInput, Stat, TimeInput } from '../components/ui'
-import { predictTeam } from '../engine/team'
+import { newId, type RaceRecord } from '../engine/records'
+import { AccuracyReportView } from './Accuracy'
 import { DIVISIONS, DIVISION_IDS, STATION_META } from '../engine/standards'
 import { formatDuration, formatPace } from '../engine/time'
 
@@ -14,15 +15,10 @@ export function Team() {
   const bPred = useMemo(() => athletePrediction(bEntry.data), [bEntry.data])
   const A = aEntry.data.profile.name || 'Athlete A'
   const B = bEntry.data.profile.name || 'Athlete B'
-  const roxzone = team.roxzone ?? aEntry.data.activePlan.roxzone
   const t = useMemo(
-    () =>
-      predictTeam(
-        { name: A, plan: aPred.plan, realisticSec: aPred.realistic.totals.totalSec, optimisticSec: aPred.optimisticSec, conservativeSec: aPred.conservativeSec },
-        { name: B, plan: bPred.plan, realisticSec: bPred.realistic.totals.totalSec, optimisticSec: bPred.optimisticSec, conservativeSec: bPred.conservativeSec },
-        { ...team, roxzone },
-      ),
-    [A, B, aPred, bPred, team, roxzone],
+    () => teamPredictionFor(workspace, (id) => (id === aEntry.id ? aPred : bPred)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [aPred, bPred, workspace.team, aEntry.data.activePlan.roxzone],
   )
   const runSec = t.runs.reduce((s, r) => s + r.teamSec, 0)
   const stationSec = t.stations.reduce((s, x) => s + x.teamSec, 0)
@@ -104,6 +100,8 @@ export function Team() {
             ))}
           </Card>
 
+          <TeamResults />
+
           <Card title="Team settings">
             <div className="form-grid">
               <label className="field"><span>Team name</span><input className="input" value={team.name} onChange={(e) => updateWorkspace((w) => (w.team.name = e.target.value))} /></label>
@@ -126,9 +124,45 @@ export function Team() {
           </Card>
         </div>
       </div>
+      <h2 className="section-h">Team prediction accuracy</h2>
+      <AccuracyReportView snapshots={workspace.teamSnapshots} races={workspace.teamResults} who={team.name} logHint="Log each doubles race in Team results above." />
       <Info>
         Built from each partner's own tests: fresh station times are rescaled to {DIVISIONS[team.divisionId].name} weights, work is split, and the doubles factor ({Math.round(t.plan.model.doublesStationFactor * 100)}% of solo time, covering changeovers and harder short bouts) is applied. Fatigue uses the more fatigue-prone partner. Uneven splits cost time because the busier partner rests less. These are model assumptions, not measured doubles data.
       </Info>
     </div>
+  )
+}
+
+/** Logged D-Molition race results, used by the Accuracy page. */
+function TeamResults() {
+  const { workspace, updateWorkspace } = useStore()
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
+  const [name, setName] = useState('')
+  const [total, setTotal] = useState<number | null>(null)
+  const add = () => {
+    if (!total) return
+    const r: RaceRecord = { id: newId('trace'), date, kind: 'race', name: name || `${workspace.team.name} race`, divisionId: workspace.team.divisionId, totalSec: total, runSplitsSec: [], stationSplitsSec: {}, roxzoneSec: null, notes: '' }
+    updateWorkspace((w) => (w.teamResults = [...w.teamResults, r].sort((a, b) => a.date.localeCompare(b.date))))
+    setName('')
+    setTotal(null)
+  }
+  return (
+    <Card title="Team results" subtitle="Log each doubles race so the Accuracy page can compare it with what was predicted beforehand.">
+      <div className="row gap wrap">
+        <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Race date" />
+        <input className="input grow" placeholder="Race (e.g. HYROX Madrid)" value={name} onChange={(e) => setName(e.target.value)} />
+        <TimeInput value={total} allowEmpty placeholder="h:mm:ss" label="Finish time" onChange={setTotal} />
+        <button className="btn primary xs" disabled={!total} onClick={add}>Add</button>
+      </div>
+      {workspace.teamResults.map((r) => (
+        <div className="list-row" key={r.id}>
+          <span>{r.name} <span className="muted small">{r.date} · {DIVISIONS[r.divisionId].name}</span></span>
+          <span className="row gap">
+            <span className="mono">{formatDuration(r.totalSec, { forceHours: true })}</span>
+            <button className="btn xs ghost danger" onClick={() => window.confirm(`Delete ${r.name}?`) && updateWorkspace((w) => (w.teamResults = w.teamResults.filter((x) => x.id !== r.id)))}>Delete</button>
+          </span>
+        </div>
+      ))}
+    </Card>
   )
 }

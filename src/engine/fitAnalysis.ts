@@ -9,7 +9,7 @@
  */
 import type { FitActivity, FitLap } from './fit'
 import { STATION_IDS, type StationId } from './standards'
-import { emptyTest, type TestRecord } from './records'
+import { emptyTest, type FitMetrics, type TestRecord } from './records'
 
 export type LapRole = 'run' | 'rest' | 'ignore' | StationId
 
@@ -29,10 +29,13 @@ export function guessRoles(act: FitActivity): LapRole[] {
     const speed = l.avgSpeed ?? (l.distanceM && l.timerSec ? l.distanceM / l.timerSec : null)
     return !!l.distanceM && l.distanceM >= 400 && speed != null && speed >= 2.2 && speed <= 6.5
   }
+  // very short laps without distance (a lap press in the Roxzone) are rest
+  const isShort = (l: FitLap) => !l.distanceM && l.timerSec < 45
   const roles: LapRole[] = act.laps.map((l) => (isRun(l) ? 'run' : 'rest'))
-  // HYROX-style alternation (run, station, run, station...): label stations in race order
-  const nonRun = roles.map((r, i) => (r === 'run' ? -1 : i)).filter((i) => i >= 0)
-  const alternates = nonRun.length >= 2 && nonRun.length <= 8 && nonRun.every((i) => i > 0 && roles[i - 1] === 'run')
+  // HYROX-style alternation (run, station, run, station...) ignoring short rest laps: label stations in race order
+  const work = roles.map((_, i) => i).filter((i) => !(roles[i] === 'rest' && isShort(act.laps[i])))
+  const nonRun = work.filter((i) => roles[i] !== 'run')
+  const alternates = nonRun.length >= 2 && nonRun.length <= 8 && work.every((i, k) => (roles[i] === 'run') === (k % 2 === 0))
   if (alternates) nonRun.forEach((i, k) => (roles[i] = STATION_IDS[k]))
   return roles
 }
@@ -77,15 +80,55 @@ export function decoupling(act: FitActivity): number | null {
 }
 
 /**
- * Tests to save from an analysed activity. Plain run laps become an interval test (paces per km);
+ * A run / station / run / station... session with stations in race order from the SkiErg is a
+ * benchmark workout. Returns its splits in the benchmark format [run1, st1, run2, st2, ...], run
+ * times normalised to the race run distance, or null if the laps do not form that pattern.
+ * Rest and ignored laps are skipped; a run after the last station is not part of the format.
+ */
+export function benchmarkSplits(act: FitActivity, roles: LapRole[], runDistanceM = 1000): { splits: number[]; stationHr: Partial<Record<StationId, number>>; runHr: (number | null)[] } | null {
+  const seq = act.laps.map((l, i) => ({ l, r: roles[i] })).filter((x) => x.r !== 'rest' && x.r !== 'ignore')
+  const splits: number[] = []
+  const stationHr: Partial<Record<StationId, number>> = {}
+  const runHr: (number | null)[] = []
+  let k = 0
+  for (let i = 0; i + 1 < seq.length; i += 2) {
+    const run = seq[i]
+    const st = seq[i + 1]
+    if (run.r !== 'run' || st.r !== STATION_IDS[k]) return k >= 2 ? { splits, stationHr, runHr } : null
+    if (!run.l.distanceM || run.l.distanceM < 200 || run.l.timerSec <= 0 || st.l.timerSec <= 0) return null
+    splits.push(Math.round(run.l.timerSec * (runDistanceM / run.l.distanceM)), Math.round(st.l.timerSec))
+    if (st.l.avgHr) stationHr[STATION_IDS[k]] = st.l.avgHr
+    runHr.push(run.l.avgHr)
+    k++
+    if (k === 8) break
+  }
+  return k >= 2 ? { splits, stationHr, runHr } : null
+}
+
+/**
+ * Tests to save from an analysed activity. A benchmark-workout pattern (see benchmarkSplits) becomes
+ * one benchmark workout test. Otherwise plain run laps become an interval test (paces per km);
  * in a session with stations, each run straight after a station becomes a hybrid-run test instead.
  * Durability metrics ride along on the first saved test so the prediction can use them.
  */
-export function fitToTests(act: FitActivity, a: FitAnalysis, fileName: string): TestRecord[] {
+export function fitToTests(act: FitActivity, a: FitAnalysis, fileName: string, roles?: LapRole[], runDistanceM = 1000): TestRecord[] {
   const date = (act.startTime ?? new Date()).toISOString().slice(0, 10)
   const note = `From watch file ${fileName}`
   const out: TestRecord[] = []
-  const fit = { fileName, decouplingPct: a.decouplingPct, cardiacDriftPct: a.cardiacDriftPct, fadePct: a.fadePct }
+  const fit: FitMetrics = { fileName, decouplingPct: a.decouplingPct, cardiacDriftPct: a.cardiacDriftPct, fadePct: a.fadePct }
+  // Benchmark workout pattern: one stage_sim test carries everything (it already measures run-after-station decay).
+  const bench = roles ? benchmarkSplits(act, roles, runDistanceM) : null
+  if (bench) {
+    const t = emptyTest('stage_sim', date)
+    t.reps = bench.splits.length / 2
+    t.splitsSec = bench.splits
+    t.resultSec = bench.splits.reduce((x, y) => x + y, 0)
+    t.avgHr = act.avgHr
+    t.maxHr = act.maxHr
+    t.fit = { ...fit, stationHr: bench.stationHr, runHr: bench.runHr }
+    t.notes = `${note}. ${t.reps}-stage benchmark workout read from laps.`
+    return [t]
+  }
   const stationGaps = a.runLaps.some((r) => r.afterStation)
   if (a.runLaps.length >= 2 && !stationGaps) {
     const t = emptyTest('intervals', date)
