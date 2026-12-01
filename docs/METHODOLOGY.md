@@ -1,5 +1,7 @@
 # Prediction methodology
 
+> The in-app **White paper** (Insights → White paper, source `src/whitepaper/`) is the athlete-facing version of this page and shows each athlete's live numbers. Keep both in step (see `CLAUDE.md`).
+
 HYROX Performance Lab predicts a race from timed training samples. This page explains every step
 and labels what is evidence, what is a standard formula, and what is a model assumption.
 
