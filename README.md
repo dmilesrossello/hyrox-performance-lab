@@ -10,6 +10,15 @@ Live app: https://dmilesrossello.github.io/hyrox-performance-lab/
 
 ## Features
 
+- **Profiles and team**: one profile per athlete (Danny and Diego to start), each with their own tests,
+  races, plans and settings, plus a doubles team (D-Molition) whose prediction combines both partners:
+  runs at the slower partner's pace, stations split by who is faster, with a suggested work split you can
+  override.
+- **Overview**: one screen with the predicted finish and range, where the time goes (fresh vs fatigue),
+  the three biggest gains and the next test that would sharpen the prediction.
+- **Watch files (FIT)**: upload a .fit activity from Garmin, COROS, Polar, Suunto or Wahoo. The browser
+  decodes it, labels laps (runs, stations in race order), and measures aerobic decoupling, cardiac drift,
+  run fade and run-after-station slowdown. Saving turns it into tests that feed the fatigue model.
 - **Race calculator**: all 8 runs and 8 stations in race order. Every segment is editable: base pace or
   time, load, distance or reps, breaks, rest, fatigue adjustment, pace deterioration and manual override.
   Totals, average pace, average station time and the run/station/Roxzone split update instantly.
@@ -80,4 +89,5 @@ No API keys or secrets are used.
 - Mixed Doubles loads are a placeholder (Men's Open), and the Doubles station-time factor (0.6) is an
   assumption.
 - Data is stored per browser. Export a JSON backup to move devices.
-- FIT and TCX files are not parsed yet; CSV erg exports are supported.
+- FIT files are decoded in the browser (laps, 1 Hz records, session). TCX is not supported yet.
+- The doubles prediction is a model of two individuals, not fitted to doubles race data.

@@ -10,6 +10,8 @@ import { emptyTest, newId, type AthleteProfile, type PredictionSnapshot, type Ra
 import type { Scenario } from '../engine/scenarios'
 import type { BenchmarkDataset } from '../engine/benchmarks'
 import type { Venue } from '../engine/venues'
+import { defaultTeam, type TeamSettings } from '../engine/team'
+import type { DivisionId } from '../engine/standards'
 
 export const SCHEMA_VERSION = 1
 
@@ -127,5 +129,66 @@ function mergePlan(p: RacePlan): RacePlan {
     athlete: { ...fresh.athlete, ...p.athlete },
     model: { ...fresh.model, ...p.model },
     roxzone: { ...fresh.roxzone, ...p.roxzone },
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Workspace: several athletes, each with their own data, plus a doubles team built from two.
+// ---------------------------------------------------------------------------------------------
+
+export const WORKSPACE_VERSION = 2
+
+export interface AthleteEntry {
+  id: string
+  data: AppData
+}
+
+export interface Workspace {
+  version: number
+  /** Athlete id, or 'team' for the team view. */
+  activeId: string
+  athletes: AthleteEntry[]
+  team: TeamSettings
+}
+
+export const TEAM_ID = 'team'
+
+export function athleteData(name: string): AppData {
+  const d = defaultData()
+  d.profile.name = name
+  return d
+}
+
+export function defaultWorkspace(first?: AppData): Workspace {
+  const danny = first ?? athleteData('Danny')
+  if (!danny.profile.name) danny.profile.name = 'Danny'
+  return {
+    version: WORKSPACE_VERSION,
+    activeId: 'danny',
+    athletes: [
+      { id: 'danny', data: danny },
+      { id: 'diego', data: athleteData('Diego') },
+    ],
+    team: defaultTeam(['danny', 'diego']),
+  }
+}
+
+/** Accept a v2 workspace, or wrap single-athlete (v1) data as the first athlete. */
+export function migrateWorkspace(raw: unknown): Workspace {
+  if (!raw || typeof raw !== 'object') return defaultWorkspace()
+  const r = raw as Partial<Workspace> & { profile?: unknown }
+  if (!Array.isArray(r.athletes)) return defaultWorkspace(r.profile ? migrate(raw) : undefined)
+  const athletes = r.athletes
+    .filter((a): a is AthleteEntry => !!a && typeof a.id === 'string')
+    .map((a) => ({ id: a.id, data: migrate(a.data) }))
+  if (athletes.length < 2) return defaultWorkspace(athletes[0]?.data)
+  const ids = athletes.map((a) => a.id)
+  const t = { ...defaultTeam([ids[0], ids[1]]), ...(r.team ?? {}) }
+  if (!t.memberIds || !t.memberIds.every((id) => ids.includes(id))) t.memberIds = [ids[0], ids[1]]
+  return {
+    version: WORKSPACE_VERSION,
+    activeId: r.activeId === TEAM_ID || ids.includes(r.activeId ?? '') ? r.activeId! : ids[0],
+    athletes,
+    team: { ...t, shareA: { ...(t.shareA ?? {}) }, divisionId: (t.divisionId ?? 'doublesMen') as DivisionId },
   }
 }

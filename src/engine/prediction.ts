@@ -98,6 +98,8 @@ export interface PredictionResult {
     riegelFitted: boolean
     estimates: PaceEstimate[]
     intervalDecayPct: number | null
+    /** Aerobic decoupling (or cardiac drift) from the latest watch file, if any. */
+    decouplingPct: number | null
     enduranceFactor: number
   }
   stations: Record<StationId, StationDerivation>
@@ -240,6 +242,14 @@ export function buildPlanFromTests(
   if (riegelFitted) endParts.push(clamp((riegelExponent - 1) / (model.defaultRiegelExponent - 1), 0.6, 1.6))
   // Assumption: ~3% fade from first to last pair of 8 x 1 km reps is "typical"; each extra 1% adds 10%.
   if (intervalDecayPct != null) endParts.push(clamp(1 + (intervalDecayPct - 3) / 10, 0.7, 1.5))
+  // Watch files: aerobic decoupling (Pa:HR). Assumption: 5% is typical for a long steady effort;
+  // each extra 1% adds 4% to how fast systemic fatigue builds (and vice versa), within 0.8-1.3.
+  const fitTest = latest(tests.filter((t) => t.fit && (t.fit.decouplingPct != null || t.fit.cardiacDriftPct != null)))
+  let decouplingPct: number | null = null
+  if (fitTest?.fit) {
+    decouplingPct = fitTest.fit.decouplingPct ?? fitTest.fit.cardiacDriftPct
+    if (decouplingPct != null) endParts.push(clamp(1 + (decouplingPct - 5) / 25, 0.8, 1.3))
+  }
   const enduranceFactor = endParts.length ? geoMean(endParts) : 1
   plan.athlete.enduranceFactor = enduranceFactor
 
@@ -323,7 +333,7 @@ export function buildPlanFromTests(
 
   return {
     plan,
-    running: { freshPaceSec, riegelExponent, riegelFitted, estimates, intervalDecayPct, enduranceFactor },
+    running: { freshPaceSec, riegelExponent, riegelFitted, estimates, intervalDecayPct, decouplingPct, enduranceFactor },
     stations,
     hybrid,
     simulation,

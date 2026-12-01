@@ -113,9 +113,9 @@ export function Scenarios({ goTo }: { goTo: (t: string) => void }) {
                 <YAxis type="category" dataKey="name" {...axisProps} width={150} />
                 <Tooltip {...tooltipStyle} formatter={(v) => formatDuration(Number(v))} />
                 <Legend wrapperStyle={{ fontSize: 12, color: C.axis }} />
-                <Bar isAnimationActive={false} dataKey="Running" stackId="a" fill={C.run} stroke="#15171a" strokeWidth={2} />
-                <Bar isAnimationActive={false} dataKey="Stations" stackId="a" fill={C.station} stroke="#15171a" strokeWidth={2} />
-                <Bar isAnimationActive={false} dataKey="Roxzone" stackId="a" fill={C.roxzone} stroke="#15171a" strokeWidth={2} radius={[0, 4, 4, 0]} />
+                <Bar isAnimationActive={false} dataKey="Running" stackId="a" fill={C.run} stroke={C.surface} strokeWidth={2} />
+                <Bar isAnimationActive={false} dataKey="Stations" stackId="a" fill={C.station} stroke={C.surface} strokeWidth={2} />
+                <Bar isAnimationActive={false} dataKey="Roxzone" stackId="a" fill={C.roxzone} stroke={C.surface} strokeWidth={2} radius={[0, 4, 4, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

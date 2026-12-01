@@ -16,9 +16,10 @@ const signed = (v: number, unit: string) => `${v > 0 ? '+' : ''}${v}${unit}`
 const mult = (v: number) => `${v.toFixed(2)}x · ${fatigueLabel(v)}`
 
 export function Calculator() {
-  const { data, update, result, prediction, plan, linked, editFitness } = useStore()
+  const { data, update, result, plan, linked, editFitness } = useStore()
   const [baseline, setBaseline] = useState<RaceResult>(() => evaluateRace(plan))
   const [saved, setSaved] = useState<string | null>(null)
+  const [detail, setDetail] = useState(false)
   const t = result.totals
 
   const setPlan = (fn: (p: RacePlan) => void) => update((d) => fn(d.activePlan))
@@ -58,17 +59,9 @@ export function Calculator() {
           </div>
         </div>
         <div className="hero-stats">
-          <Stat label="Total running" value={formatDuration(t.runSec)} sub={<Delta sec={t.runSec - baseline.totals.runSec} />} />
-          <Stat label="Total stations" value={formatDuration(t.stationSec)} sub={<Delta sec={t.stationSec - baseline.totals.stationSec} />} />
-          <Stat label="Total Roxzone" value={formatDuration(t.roxzoneSec)} sub={<Delta sec={t.roxzoneSec - baseline.totals.roxzoneSec} />} />
-          <Stat label="Avg running pace" value={formatPace(t.avgRunPaceSec)} />
-          <Stat label="Avg station time" value={formatDuration(t.avgStationSec)} />
-          <Stat
-            label="Fitness inputs"
-            value={linked ? 'From your tests' : 'Manual'}
-            tone={linked ? 'good' : undefined}
-            sub={linked ? `Data quality ${prediction.dataQuality.label}` : `Tests predict ${formatDuration(prediction.realistic.totals.totalSec, { forceHours: true })}`}
-          />
+          <Stat label="Running" value={formatDuration(t.runSec)} sub={<>{formatPace(t.avgRunPaceSec)} avg · <Delta sec={t.runSec - baseline.totals.runSec} /></>} />
+          <Stat label="Stations" value={formatDuration(t.stationSec)} sub={<Delta sec={t.stationSec - baseline.totals.stationSec} />} />
+          <Stat label="Roxzone" value={formatDuration(t.roxzoneSec)} sub={<Delta sec={t.roxzoneSec - baseline.totals.roxzoneSec} />} />
         </div>
       </section>
 
@@ -104,13 +97,15 @@ export function Calculator() {
             </select>
           </label>
 
-          <h3 className="ctl-h">Fatigue</h3>
+          <details className="ctl-group">
+          <summary>Fatigue model</summary>
           <Slider label="Global fatigue" value={plan.controls.globalFatigue} min={0} max={2} step={0.05} format={mult} onChange={(v) => setPlan((p) => (p.controls.globalFatigue = v))} hint="Scales all modelled fatigue. 0 = none, 1 = model default." />
           <Slider label="Running fatigue" value={plan.controls.runFatigue} min={0} max={2} step={0.05} format={mult} onChange={(v) => setPlan((p) => (p.controls.runFatigue = v))} />
           <Slider label="Station fatigue" value={plan.controls.stationFatigue} min={0} max={2} step={0.05} format={mult} onChange={(v) => setPlan((p) => (p.controls.stationFatigue = v))} />
           <Slider label="Fatigue sensitivity (you)" value={round2(plan.athlete.fatigueSensitivity)} min={0.3} max={2.5} step={0.05} format={(v) => `${v.toFixed(2)}x`} onChange={(v) => editFitness((p) => (p.athlete.fatigueSensitivity = v))} hint={linked ? 'Set by your hybrid runs and benchmark workouts. Moving it switches the calculator to manual.' : 'Manual value.'} />
           <Slider label="Recovery capacity" value={round2(plan.athlete.recoveryCapacity)} min={0.5} max={2} step={0.05} format={(v) => `${v.toFixed(2)}x`} onChange={(v) => setPlan((p) => (p.athlete.recoveryCapacity = v))} hint="Higher clears fatigue faster between segments." />
           <Slider label="Rest periods" value={plan.controls.restMultiplier} min={0} max={3} step={0.1} format={(v) => `${v.toFixed(1)}x`} onChange={(v) => setPlan((p) => (p.controls.restMultiplier = v))} />
+          </details>
 
           <label className="field">
             <span>Pacing pattern</span>
@@ -133,22 +128,26 @@ export function Calculator() {
             </div>
           )}
 
-          <h3 className="ctl-h">What-if adjustments</h3>
+          <h3 className="ctl-h">What if</h3>
           <Slider label="Running pace" value={plan.controls.runPaceDeltaSec} min={-60} max={60} step={1} format={(v) => signed(v, ' s/km')} onChange={(v) => setPlan((p) => (p.controls.runPaceDeltaSec = v))} />
-          {STATION_IDS.map((id) => (
-            <Slider key={id} label={STATION_META[id].name} value={plan.controls.stationDeltaSec[id]} min={-120} max={120} step={5} format={(v) => signed(v, ' s')} onChange={(v) => setPlan((p) => (p.controls.stationDeltaSec[id] = v))} />
-          ))}
           <Slider label="Roxzone (total)" value={plan.controls.roxzoneDeltaSec} min={-240} max={240} step={5} format={(v) => signed(v, ' s')} onChange={(v) => setPlan((p) => (p.controls.roxzoneDeltaSec = v))} />
-          <p className="muted small">Double-click a slider to reset it. Changes compare against the baseline above.</p>
+          <details className="ctl-group">
+            <summary>Each station</summary>
+            {STATION_IDS.map((id) => (
+              <Slider key={id} label={STATION_META[id].name} value={plan.controls.stationDeltaSec[id]} min={-120} max={120} step={5} format={(v) => signed(v, ' s')} onChange={(v) => setPlan((p) => (p.controls.stationDeltaSec[id] = v))} />
+            ))}
+          </details>
+          <p className="muted small">Double-click a slider to reset it.</p>
         </aside>
 
         {/* ---------- RACE TABLE ---------- */}
         <div className="calc-main">
           <Card
-            title="Race calculator"
-            subtitle="Every field is editable. Base = fresh ability; the model adds fatigue. Type a time in the Time column to override."
+            title="Race plan"
+            subtitle="Base is your fresh ability; the model adds fatigue. Type in Time to override a segment."
             actions={
               <>
+                <button className={`btn ghost ${detail ? 'on' : ''}`} onClick={() => setDetail(!detail)}>{detail ? 'Fewer columns' : 'All columns'}</button>
                 <button className="btn" onClick={saveScenario}>Save as scenario</button>
                 <button className="btn ghost" onClick={() => download('hyrox-race-plan.csv', raceResultToCSV(result), 'text/csv')}>Export CSV</button>
               </>
@@ -164,21 +163,25 @@ export function Calculator() {
                     <th>Pace</th>
                     <th title="Fresh ability: run pace per km or station time">Base</th>
                     <th>Fatigue effect</th>
-                    <th title="Scales the modelled fatigue for this segment">Fatigue adj</th>
-                    <th title="Extra manual pace deterioration (runs)">Decay</th>
-                    <th>Load</th>
-                    <th>Dist / reps</th>
-                    <th>Breaks</th>
-                    <th>Rest / break</th>
+                    {detail && (
+                      <>
+                        <th title="Scales the modelled fatigue for this segment">Fatigue adj</th>
+                        <th title="Extra manual pace deterioration (runs)">Decay</th>
+                        <th>Load</th>
+                        <th>Dist / reps</th>
+                        <th>Breaks</th>
+                        <th>Rest / break</th>
+                      </>
+                    )}
                     <th>Clock</th>
                   </tr>
                 </thead>
                 <tbody>
                   {result.segments.map((s) =>
                     s.kind === 'run' ? (
-                      <RunRow key={s.key} i={s.index} plan={plan} seg={s} setPlan={setPlan} setFitness={editFitness} />
+                      <RunRow key={s.key} i={s.index} plan={plan} seg={s} setPlan={setPlan} setFitness={editFitness} detail={detail} />
                     ) : (
-                      <StationRow key={s.key} id={s.stationId!} plan={plan} seg={s} setPlan={setPlan} setFitness={editFitness} />
+                      <StationRow key={s.key} id={s.stationId!} plan={plan} seg={s} setPlan={setPlan} setFitness={editFitness} detail={detail} />
                     ),
                   )}
                 </tbody>
@@ -219,7 +222,7 @@ function FatigueCell({ pctV, sec, overridden }: { pctV: number; sec: number; ove
 
 type SetFn = (fn: (p: RacePlan) => void) => void
 
-function RunRow({ i, plan, seg, setPlan, setFitness }: { i: number; plan: RacePlan; seg: RaceResult['segments'][number]; setPlan: SetFn; setFitness: SetFn }) {
+function RunRow({ i, plan, seg, setPlan, setFitness, detail }: { i: number; plan: RacePlan; seg: RaceResult['segments'][number]; setPlan: SetFn; setFitness: SetFn; detail: boolean }) {
   const { prediction, linked } = useStore()
   const run = plan.runs[i]
   return (
@@ -234,18 +237,22 @@ function RunRow({ i, plan, seg, setPlan, setFitness }: { i: number; plan: RacePl
         {linked && <SourceChip kind={prediction.running.estimates.length ? 'test' : 'manual'} text={prediction.running.estimates.length ? runSourceText(prediction, i) : 'no run test'} />}
       </td>
       <td><FatigueCell pctV={seg.fatiguePct} sec={seg.fatigueSec} overridden={seg.overridden} /></td>
-      <td><NumInput value={run.fatigueAdjPct} min={-100} max={300} step={5} suffix="%" label={`Run ${i + 1} fatigue adjustment`} onChange={(v) => setPlan((p) => (p.runs[i].fatigueAdjPct = v ?? 0))} /></td>
-      <td><NumInput value={run.decayPct} min={-20} max={50} step={0.5} suffix="%" label={`Run ${i + 1} pace deterioration`} onChange={(v) => setPlan((p) => (p.runs[i].decayPct = v ?? 0))} /></td>
-      <td className="na" />
-      <td className="na" />
-      <td className="na" />
-      <td className="na" />
+      {detail && (
+        <>
+          <td><NumInput value={run.fatigueAdjPct} min={-100} max={300} step={5} suffix="%" label={`Run ${i + 1} fatigue adjustment`} onChange={(v) => setPlan((p) => (p.runs[i].fatigueAdjPct = v ?? 0))} /></td>
+          <td><NumInput value={run.decayPct} min={-20} max={50} step={0.5} suffix="%" label={`Run ${i + 1} pace deterioration`} onChange={(v) => setPlan((p) => (p.runs[i].decayPct = v ?? 0))} /></td>
+          <td className="na" />
+          <td className="na" />
+          <td className="na" />
+          <td className="na" />
+        </>
+      )}
       <td className="mono muted">{formatDuration(seg.clockSec)}</td>
     </tr>
   )
 }
 
-function StationRow({ id, plan, seg, setPlan, setFitness }: { id: StationId; plan: RacePlan; seg: RaceResult['segments'][number]; setPlan: SetFn; setFitness: SetFn }) {
+function StationRow({ id, plan, seg, setPlan, setFitness, detail }: { id: StationId; plan: RacePlan; seg: RaceResult['segments'][number]; setPlan: SetFn; setFitness: SetFn; detail: boolean }) {
   const { prediction, linked } = useStore()
   const src = prediction.stations[id]
   const st = plan.stations[id]
@@ -267,12 +274,16 @@ function StationRow({ id, plan, seg, setPlan, setFitness }: { id: StationId; pla
         <FatigueCell pctV={seg.fatiguePct} sec={seg.fatigueSec} overridden={seg.overridden} />
         {seg.restSec > 0 && <div className="muted small">rest {formatDuration(seg.restSec)}</div>}
       </td>
-      <td><NumInput value={st.fatigueAdjPct} min={-100} max={300} step={5} suffix="%" label={`${seg.name} fatigue adjustment`} onChange={(v) => setPlan((p) => (p.stations[id].fatigueAdjPct = v ?? 0))} /></td>
-      <td className="na" />
-      <td>{std.loadKg != null ? <NumInput value={st.loadKg} min={1} max={500} step={1} suffix="kg" label={`${seg.name} load`} onChange={(v) => setPlan((p) => (p.stations[id].loadKg = v ?? std.loadKg))} /> : <span className="muted small">n/a</span>}</td>
-      <td><NumInput value={st.quantity} min={1} max={5000} step={std.unit === 'reps' ? 5 : 10} suffix={std.unit} label={`${seg.name} distance or reps`} onChange={(v) => setPlan((p) => (p.stations[id].quantity = v ?? std.quantity))} /></td>
-      <td><NumInput value={st.breaks} min={0} max={50} step={1} label={`${seg.name} breaks`} onChange={(v) => setPlan((p) => (p.stations[id].breaks = v ?? 0))} /></td>
-      <td><NumInput value={st.restPerBreakSec} min={0} max={300} step={1} suffix="s" label={`${seg.name} rest per break`} onChange={(v) => setPlan((p) => (p.stations[id].restPerBreakSec = v ?? 0))} /></td>
+      {detail && (
+        <>
+          <td><NumInput value={st.fatigueAdjPct} min={-100} max={300} step={5} suffix="%" label={`${seg.name} fatigue adjustment`} onChange={(v) => setPlan((p) => (p.stations[id].fatigueAdjPct = v ?? 0))} /></td>
+          <td className="na" />
+          <td>{std.loadKg != null ? <NumInput value={st.loadKg} min={1} max={500} step={1} suffix="kg" label={`${seg.name} load`} onChange={(v) => setPlan((p) => (p.stations[id].loadKg = v ?? std.loadKg))} /> : <span className="muted small">n/a</span>}</td>
+          <td><NumInput value={st.quantity} min={1} max={5000} step={std.unit === 'reps' ? 5 : 10} suffix={std.unit} label={`${seg.name} distance or reps`} onChange={(v) => setPlan((p) => (p.stations[id].quantity = v ?? std.quantity))} /></td>
+          <td><NumInput value={st.breaks} min={0} max={50} step={1} label={`${seg.name} breaks`} onChange={(v) => setPlan((p) => (p.stations[id].breaks = v ?? 0))} /></td>
+          <td><NumInput value={st.restPerBreakSec} min={0} max={300} step={1} suffix="s" label={`${seg.name} rest per break`} onChange={(v) => setPlan((p) => (p.stations[id].restPerBreakSec = v ?? 0))} /></td>
+        </>
+      )}
       <td className="mono muted">{formatDuration(seg.clockSec)}</td>
     </tr>
   )
@@ -314,13 +325,12 @@ function LinkBanner() {
     return (
       <div className="link-banner on">
         <div>
-          <strong>Linked to your tests.</strong> Base paces, station times and your fatigue profile come from the Testing tab and update as soon as you log a test.{' '}
+          <strong>Linked to your tests</strong>{' '}
           <span className="muted">
-            Using {nRun} running test{nRun === 1 ? '' : 's'}, {tested}/8 stations tested, {nHybrid} hybrid / benchmark result{nHybrid === 1 ? '' : 's'}, {data.races.length} race{data.races.length === 1 ? '' : 's'}.
-            Your sliders, overrides, breaks and Roxzone stay yours. Editing a base value switches to manual.
+            · {nRun} run test{nRun === 1 ? '' : 's'} · {tested}/8 stations · {nHybrid} fatigue test{nHybrid === 1 ? '' : 's'} · {data.races.length} race{data.races.length === 1 ? '' : 's'}. Editing a base value switches to manual.
           </span>
         </div>
-        <a className="btn xs" href="#testing">Add tests</a>
+        <a className="btn xs ghost" href="#testing">Add tests</a>
       </div>
     )
   }

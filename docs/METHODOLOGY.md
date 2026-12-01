@@ -104,6 +104,34 @@ Targets are solved by bisection **through the full model**, so improving a stati
 runs after it. Improvement opportunities report the total saving per minute removed from each area,
 including that fatigue knock-on.
 
+## 11. Watch files (FIT)
+
+The FIT decoder (`src/engine/fit.ts`) reads session, lap and record messages following the public
+protocol. `src/engine/fitAnalysis.ts` then computes:
+
+- **Aerobic decoupling (Pa:HR)**: speed per heartbeat in the first half of moving samples vs the second
+  half. Coaching rule of thumb: under 5% is durable. Needs 10+ minutes of samples with speed and HR.
+- **Cardiac drift**: the same ratio from lap averages, first two vs last two run laps.
+- **Run fade**: last two vs first two run laps (same rule as 8 x 1 km intervals).
+- **Run after station**: each run lap right after a station lap, vs the first run.
+
+Saving converts plain run laps to an interval test, or, in a session with stations, each run after a
+station to a hybrid-run test. Decoupling (or drift) feeds the endurance factor: assumption 5% is typical,
+each 1% above adds 4% to how fast systemic fatigue builds, clamped to 0.8-1.3.
+
+## 12. Doubles team
+
+`src/engine/team.ts` combines two athletes' own predictions:
+
+- Each partner's fresh station time is rescaled to the team division's loads and distances.
+- **Runs**: run together, so each 1 km is the slower partner's time after their own fatigue.
+- **Stations**: with solo times a and b, the recommended split gives both partners the same working time
+  (A's share = b / (a + b)); the pair's solo-equivalent is the harmonic mean 2ab / (a + b). The race model
+  applies the doubles station factor (0.6, assumption) for changeovers and harder short bouts. Other
+  splits add a penalty of 0.5 x the work imbalance (the busier partner rests less; assumption).
+- Fatigue uses the more fatigue-prone partner's factors. The range carries over the partners' average
+  relative uncertainty.
+
 ## Sources
 
 - HYROX 25/26 Singles Rulebook R1: https://hyroxdach.com/wp-content/uploads/2025/06/25_26-Singles-Rulebook_en_R1.pdf

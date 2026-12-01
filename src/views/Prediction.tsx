@@ -77,6 +77,8 @@ export function Prediction({ goTo }: { goTo: (tab: string) => void }) {
 
         <div className="stack">
           <Card title="How this was calculated">
+            <details className="more">
+            <summary>Show the five steps</summary>
             <h3 className="sub-h">1. Fresh running pace: {formatPace(p.running.freshPaceSec)}</h3>
             {p.running.estimates.length ? (
               <ul className="plain small">
@@ -91,7 +93,7 @@ export function Prediction({ goTo }: { goTo: (tab: string) => void }) {
 
             <h3 className="sub-h">2. Aerobic endurance factor: {p.running.enduranceFactor.toFixed(2)}x</h3>
             <p className="small muted">
-              Scales how fast systemic fatigue builds. {p.running.intervalDecayPct != null ? `Interval fade ${p.running.intervalDecayPct.toFixed(1)}%. ` : ''}Derived from your Riegel exponent{p.running.intervalDecayPct != null ? ' and interval fade' : ''}; 1.00 = model default.
+              Scales how fast systemic fatigue builds. {p.running.intervalDecayPct != null ? `Interval fade ${p.running.intervalDecayPct.toFixed(1)}%. ` : ''}{p.running.decouplingPct != null ? `Watch-file decoupling ${p.running.decouplingPct.toFixed(1)}%. ` : ''}Derived from your Riegel exponent{p.running.intervalDecayPct != null ? ' and interval fade' : ''}; 1.00 = model default.
             </p>
 
             <h3 className="sub-h">3. Station base times</h3>
@@ -139,6 +141,7 @@ export function Prediction({ goTo }: { goTo: (tab: string) => void }) {
             ) : (
               <p className="small muted">{p.calibration.notes.join(' ')}</p>
             )}
+            </details>
           </Card>
 
           <Card title="Improve the prediction">
@@ -150,13 +153,16 @@ export function Prediction({ goTo }: { goTo: (tab: string) => void }) {
           </Card>
 
           <Card title="Manual estimates" subtitle="Used only where you have no test. They are your own guesses, not benchmarks.">
-            <div className="form-grid">
+            <details className="more">
+            <summary>Edit estimates</summary>
+            <div className="form-grid" style={{ marginTop: 10 }}>
               <label className="field"><span>Fresh run pace (/km)</span><TimeInput value={data.manual.runPaceSec} min={120} onChange={(v) => v && update((d) => (d.manual.runPaceSec = v))} /></label>
               {STATION_IDS.map((id) => (
                 <label key={id} className="field"><span>{STATION_META[id].name}</span><TimeInput value={data.manual.stationBases[id]} min={1} onChange={(v) => v && update((d) => (d.manual.stationBases[id] = v))} /></label>
               ))}
               <p className="small muted">Roxzone comes from the venue set in the race calculator.</p>
             </div>
+            </details>
           </Card>
         </div>
       </div>

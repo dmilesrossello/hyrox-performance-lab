@@ -3,15 +3,17 @@
  * (e.g. Supabase/Firebase behind authentication) can replace LocalStorageRepository later
  * without touching UI or engine code.
  */
-import { migrate, type AppData } from './schema'
+import { migrateWorkspace, type Workspace } from './schema'
 
 export interface DataRepository {
-  load(): AppData
-  save(data: AppData): void
+  load(): Workspace
+  save(data: Workspace): void
   clear(): void
 }
 
-const KEY = 'hyrox-performance-lab:v1'
+const KEY = 'hyrox-performance-lab:v2'
+/** Single-athlete data from version 1; becomes the first athlete. */
+const LEGACY_KEY = 'hyrox-performance-lab:v1'
 
 export class LocalStorageRepository implements DataRepository {
   private storage: Storage | null
@@ -22,15 +24,15 @@ export class LocalStorageRepository implements DataRepository {
       this.storage = null
     }
   }
-  load(): AppData {
+  load(): Workspace {
     try {
-      const raw = this.storage?.getItem(KEY)
-      return migrate(raw ? JSON.parse(raw) : null)
+      const raw = this.storage?.getItem(KEY) ?? this.storage?.getItem(LEGACY_KEY)
+      return migrateWorkspace(raw ? JSON.parse(raw) : null)
     } catch {
-      return migrate(null)
+      return migrateWorkspace(null)
     }
   }
-  save(data: AppData): void {
+  save(data: Workspace): void {
     try {
       this.storage?.setItem(KEY, JSON.stringify(data))
     } catch {
@@ -49,10 +51,10 @@ export class LocalStorageRepository implements DataRepository {
 /** In-memory repository for tests. */
 export class MemoryRepository implements DataRepository {
   private data: string | null = null
-  load(): AppData {
-    return migrate(this.data ? JSON.parse(this.data) : null)
+  load(): Workspace {
+    return migrateWorkspace(this.data ? JSON.parse(this.data) : null)
   }
-  save(data: AppData): void {
+  save(data: Workspace): void {
     this.data = JSON.stringify(data)
   }
   clear(): void {

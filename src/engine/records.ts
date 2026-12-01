@@ -38,6 +38,18 @@ export interface TestRecord {
   maxHr: number | null
   customName: string
   notes: string
+  /** Durability metrics from a watch file (FIT upload). */
+  fit?: FitMetrics
+}
+
+export interface FitMetrics {
+  fileName: string
+  /** Pa:HR aerobic decoupling, first vs second half (%). */
+  decouplingPct: number | null
+  /** Drop in speed per heartbeat from first to last run laps (%). */
+  cardiacDriftPct: number | null
+  /** Pace fade, last two vs first two run laps (%). */
+  fadePct: number | null
 }
 
 export interface RaceRecord {

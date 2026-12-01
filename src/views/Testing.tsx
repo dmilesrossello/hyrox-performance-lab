@@ -8,6 +8,7 @@ import { isDuplicate, isUsefulPiece, parseErgCSV, pieceToTest, type ErgPiece } f
 import { formatDuration, formatPace } from '../engine/time'
 import { download, racesToCSV, stationName, testsToCSV } from '../storage/export'
 import { C, axisProps, tooltipStyle } from '../components/chartTheme'
+import { FitImportPanel } from '../components/FitImportPanel'
 
 const today = () => new Date().toISOString().slice(0, 10)
 
@@ -41,7 +42,7 @@ export function Testing() {
       stations: Object.fromEntries(STATION_IDS.map((id) => [id, prediction.stations[id].baseSec])) as Record<StationId, number>,
       fatigue: prediction.plan.athlete.fatigueSensitivity,
     })
-  const [tab, setTab] = useState<'tests' | 'races' | 'ergs'>('tests')
+  const [tab, setTab] = useState<'tests' | 'races' | 'ergs' | 'fit'>('tests')
   return (
     <div className="stack">
       <Segmented
@@ -50,11 +51,12 @@ export function Testing() {
         options={[
           { value: 'tests', label: `Fitness tests (${data.tests.length})` },
           { value: 'races', label: `Races & simulations (${data.races.length})` },
-          { value: 'ergs', label: 'Import erg files' },
+          { value: 'fit', label: 'Watch files (FIT)' },
+          { value: 'ergs', label: 'Erg files' },
         ]}
       />
       {snap && <ImpactBanner snap={snap} onClose={() => setSnap(null)} />}
-      {tab === 'tests' ? <TestsPanel track={track} /> : tab === 'races' ? <RacesPanel track={track} /> : <ErgImportPanel track={track} onDone={() => setTab('tests')} />}
+      {tab === 'tests' ? <TestsPanel track={track} /> : tab === 'races' ? <RacesPanel track={track} /> : tab === 'fit' ? <FitImportPanel track={track} onDone={() => setTab('tests')} /> : <ErgImportPanel track={track} onDone={() => setTab('tests')} />}
       <div className="row gap wrap">
         <button className="btn ghost" onClick={() => download('hyrox-tests.csv', testsToCSV(data.tests), 'text/csv')}>Export tests CSV</button>
         <button className="btn ghost" onClick={() => download('hyrox-races.csv', racesToCSV(data.races), 'text/csv')}>Export races CSV</button>
@@ -390,7 +392,7 @@ function HistoryChart({ tests }: { tests: TestRecord[] }) {
             <XAxis dataKey="date" {...axisProps} />
             <YAxis {...axisProps} tickFormatter={(v) => formatDuration(v)} domain={['auto', 'auto']} width={48} />
             <Tooltip {...tooltipStyle} formatter={(v) => formatDuration(Number(v))} />
-            <Line isAnimationActive={false} type="monotone" dataKey="sec" name="Result" stroke={C.run} strokeWidth={2} dot={{ r: 4, fill: C.run, stroke: '#15171a', strokeWidth: 2 }} />
+            <Line isAnimationActive={false} type="monotone" dataKey="sec" name="Result" stroke={C.run} strokeWidth={2} dot={{ r: 4, fill: C.run, stroke: C.surface, strokeWidth: 2 }} />
           </LineChart>
         </ResponsiveContainer>
       </div>

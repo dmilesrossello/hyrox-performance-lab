@@ -77,8 +77,8 @@ export function Analytics() {
               <YAxis type="category" dataKey="name" {...axisProps} width={78} interval={0} />
               <Tooltip {...tooltipStyle} formatter={fmt} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar isAnimationActive={false} dataKey="Fatigue loss here" stackId="a" fill={C.run} stroke="#15171a" strokeWidth={2} />
-              <Bar isAnimationActive={false} dataKey="Fatigue caused later" stackId="a" fill={C.station} stroke="#15171a" strokeWidth={2} radius={[0, 4, 4, 0]} />
+              <Bar isAnimationActive={false} dataKey="Fatigue loss here" stackId="a" fill={C.run} stroke={C.surface} strokeWidth={2} />
+              <Bar isAnimationActive={false} dataKey="Fatigue caused later" stackId="a" fill={C.station} stroke={C.surface} strokeWidth={2} radius={[0, 4, 4, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -105,7 +105,7 @@ export function Analytics() {
               <YAxis {...axisProps} tickFormatter={fmt} domain={['dataMin - 10', 'dataMax + 10']} width={44} reversed />
               <Tooltip {...tooltipStyle} formatter={(v, n) => [formatDuration(Number(v)) + '/km', n]} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Line isAnimationActive={false} dataKey="paceSec" name="Race pace" stroke={C.run} strokeWidth={2} dot={{ r: 4, fill: C.run, stroke: '#15171a', strokeWidth: 2 }} />
+              <Line isAnimationActive={false} dataKey="paceSec" name="Race pace" stroke={C.run} strokeWidth={2} dot={{ r: 4, fill: C.run, stroke: C.surface, strokeWidth: 2 }} />
               <Line isAnimationActive={false} dataKey="basePaceSec" name="Fresh base" stroke={C.muted} strokeWidth={2} strokeDasharray="4 4" dot={false} />
             </LineChart>
           </ResponsiveContainer>
@@ -163,8 +163,8 @@ export function Analytics() {
               <YAxis type="category" dataKey="name" {...axisProps} width={120} interval={0} />
               <Tooltip {...tooltipStyle} formatter={(v) => `${v} s`} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar isAnimationActive={false} dataKey="Direct" stackId="a" fill={C.run} stroke="#15171a" strokeWidth={2} />
-              <Bar isAnimationActive={false} dataKey="Fatigue knock-on" stackId="a" fill={C.station} stroke="#15171a" strokeWidth={2} radius={[0, 4, 4, 0]} />
+              <Bar isAnimationActive={false} dataKey="Direct" stackId="a" fill={C.run} stroke={C.surface} strokeWidth={2} />
+              <Bar isAnimationActive={false} dataKey="Fatigue knock-on" stackId="a" fill={C.station} stroke={C.surface} strokeWidth={2} radius={[0, 4, 4, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
