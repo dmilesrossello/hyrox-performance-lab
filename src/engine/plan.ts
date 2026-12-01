@@ -93,3 +93,22 @@ export function setAllRunPaces(plan: RacePlan, paceSec: number): RacePlan {
   next.runs.forEach((r) => (r.basePaceSec = paceSec))
   return next
 }
+
+/**
+ * Calculator linked to tests: fitness values (run base paces, station base times, personal fatigue
+ * factors) come from the prediction built from tests; everything the athlete set in the calculator
+ * (what-if sliders, overrides, breaks, rest, per-segment adjustments, loads, Roxzone, pacing,
+ * recovery capacity) is kept.
+ */
+export function linkPlanToPrediction(userPlan: RacePlan, predicted: RacePlan): RacePlan {
+  const p = clonePlan(userPlan)
+  p.runs.forEach((r, i) => (r.basePaceSec = predicted.runs[i].basePaceSec))
+  for (const id of Object.keys(p.stations) as (keyof RacePlan['stations'])[]) p.stations[id].baseSec = predicted.stations[id].baseSec
+  p.athlete = {
+    ...p.athlete,
+    fatigueSensitivity: predicted.athlete.fatigueSensitivity,
+    enduranceFactor: predicted.athlete.enduranceFactor,
+    runTransitionFactor: [...predicted.athlete.runTransitionFactor],
+  }
+  return p
+}

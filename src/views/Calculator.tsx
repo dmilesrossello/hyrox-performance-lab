@@ -4,7 +4,7 @@ import { Card, Delta, NumInput, Slider, Stat, TimeInput } from '../components/ui
 import { formatDuration, formatPace } from '../engine/time'
 import { DIVISIONS, DIVISION_IDS, STATION_IDS, STATION_META, type StationId } from '../engine/standards'
 import { PACING_LABELS, defaultControls, fatigueLabel, type PacingStrategy, type RacePlan } from '../engine/model'
-import { changeDivision } from '../engine/plan'
+import { changeDivision, linkPlanToPrediction } from '../engine/plan'
 import { evaluateRace, type RaceResult } from '../engine/race'
 import { newId } from '../engine/records'
 import { download, raceResultToCSV } from '../storage/export'
@@ -16,8 +16,7 @@ const signed = (v: number, unit: string) => `${v > 0 ? '+' : ''}${v}${unit}`
 const mult = (v: number) => `${v.toFixed(2)}x · ${fatigueLabel(v)}`
 
 export function Calculator() {
-  const { data, update, result, prediction } = useStore()
-  const plan = data.activePlan
+  const { data, update, result, prediction, plan, linked, editFitness } = useStore()
   const [baseline, setBaseline] = useState<RaceResult>(() => evaluateRace(plan))
   const [saved, setSaved] = useState<string | null>(null)
   const t = result.totals
@@ -27,7 +26,7 @@ export function Calculator() {
   const saveScenario = () => {
     const name = `Scenario ${String.fromCharCode(65 + (data.scenarios.length % 26))} - ${formatDuration(t.totalSec)}`
     const now = new Date().toISOString().slice(0, 10)
-    update((d) => d.scenarios.push({ id: newId('scn'), name, notes: '', createdAt: now, updatedAt: now, plan: structuredClone(d.activePlan) }))
+    update((d) => d.scenarios.push({ id: newId('scn'), name, notes: '', createdAt: now, updatedAt: now, plan: structuredClone(plan) }))
     setSaved(`Saved "${name}" to Scenarios`)
     window.setTimeout(() => setSaved(null), 2500)
   }
@@ -65,24 +64,15 @@ export function Calculator() {
           <Stat label="Avg running pace" value={formatPace(t.avgRunPaceSec)} />
           <Stat label="Avg station time" value={formatDuration(t.avgStationSec)} />
           <Stat
-            label="Model prediction"
-            value={formatDuration(prediction.realistic.totals.totalSec, { forceHours: true })}
-            sub={
-              <button
-                className="btn link xs"
-                onClick={() =>
-                  update((d) => {
-                    d.activePlan = structuredClone(prediction.plan)
-                  })
-                }
-                title="Replace the calculator inputs with the prediction from your tests"
-              >
-                Load into calculator
-              </button>
-            }
+            label="Fitness inputs"
+            value={linked ? 'From your tests' : 'Manual'}
+            tone={linked ? 'good' : undefined}
+            sub={linked ? `Data quality ${prediction.dataQuality.label}` : `Tests predict ${formatDuration(prediction.realistic.totals.totalSec, { forceHours: true })}`}
           />
         </div>
       </section>
+
+      <LinkBanner />
 
       <div className="calc-grid">
         {/* ---------- CONTROL PANEL ---------- */}
@@ -118,7 +108,7 @@ export function Calculator() {
           <Slider label="Global fatigue" value={plan.controls.globalFatigue} min={0} max={2} step={0.05} format={mult} onChange={(v) => setPlan((p) => (p.controls.globalFatigue = v))} hint="Scales all modelled fatigue. 0 = none, 1 = model default." />
           <Slider label="Running fatigue" value={plan.controls.runFatigue} min={0} max={2} step={0.05} format={mult} onChange={(v) => setPlan((p) => (p.controls.runFatigue = v))} />
           <Slider label="Station fatigue" value={plan.controls.stationFatigue} min={0} max={2} step={0.05} format={mult} onChange={(v) => setPlan((p) => (p.controls.stationFatigue = v))} />
-          <Slider label="Fatigue sensitivity (you)" value={round2(plan.athlete.fatigueSensitivity)} min={0.3} max={2.5} step={0.05} format={(v) => `${v.toFixed(2)}x`} onChange={(v) => setPlan((p) => (p.athlete.fatigueSensitivity = v))} hint="Set automatically from hybrid-run tests; adjust manually here." />
+          <Slider label="Fatigue sensitivity (you)" value={round2(plan.athlete.fatigueSensitivity)} min={0.3} max={2.5} step={0.05} format={(v) => `${v.toFixed(2)}x`} onChange={(v) => editFitness((p) => (p.athlete.fatigueSensitivity = v))} hint={linked ? 'Set by your hybrid runs and benchmark workouts. Moving it switches the calculator to manual.' : 'Manual value.'} />
           <Slider label="Recovery capacity" value={round2(plan.athlete.recoveryCapacity)} min={0.5} max={2} step={0.05} format={(v) => `${v.toFixed(2)}x`} onChange={(v) => setPlan((p) => (p.athlete.recoveryCapacity = v))} hint="Higher clears fatigue faster between segments." />
           <Slider label="Rest periods" value={plan.controls.restMultiplier} min={0} max={3} step={0.1} format={(v) => `${v.toFixed(1)}x`} onChange={(v) => setPlan((p) => (p.controls.restMultiplier = v))} />
 
@@ -186,9 +176,9 @@ export function Calculator() {
                 <tbody>
                   {result.segments.map((s) =>
                     s.kind === 'run' ? (
-                      <RunRow key={s.key} i={s.index} plan={plan} seg={s} setPlan={setPlan} />
+                      <RunRow key={s.key} i={s.index} plan={plan} seg={s} setPlan={setPlan} setFitness={editFitness} />
                     ) : (
-                      <StationRow key={s.key} id={s.stationId!} plan={plan} seg={s} setPlan={setPlan} />
+                      <StationRow key={s.key} id={s.stationId!} plan={plan} seg={s} setPlan={setPlan} setFitness={editFitness} />
                     ),
                   )}
                 </tbody>
@@ -200,7 +190,7 @@ export function Calculator() {
 
           <Card title="Set all runs" subtitle="Quickly set every run's base pace, then fine-tune individual runs above.">
             <div className="row gap">
-              <TimeInput value={plan.runs[0].basePaceSec} onChange={(v) => v && setPlan((p) => p.runs.forEach((r) => (r.basePaceSec = v)))} label="Base pace for all runs" />
+              <TimeInput value={plan.runs[0].basePaceSec} onChange={(v) => v && editFitness((p) => p.runs.forEach((r) => (r.basePaceSec = v)))} label="Base pace for all runs" />
               <span className="muted small">per km · clears no overrides</span>
               <button className="btn ghost xs" onClick={() => setPlan((p) => { p.runs.forEach((r) => (r.overrideSec = null)); for (const id of STATION_IDS) p.stations[id].overrideSec = null })}>
                 Clear all overrides
@@ -227,7 +217,10 @@ function FatigueCell({ pctV, sec, overridden }: { pctV: number; sec: number; ove
   )
 }
 
-function RunRow({ i, plan, seg, setPlan }: { i: number; plan: RacePlan; seg: RaceResult['segments'][number]; setPlan: (fn: (p: RacePlan) => void) => void }) {
+type SetFn = (fn: (p: RacePlan) => void) => void
+
+function RunRow({ i, plan, seg, setPlan, setFitness }: { i: number; plan: RacePlan; seg: RaceResult['segments'][number]; setPlan: SetFn; setFitness: SetFn }) {
+  const { prediction, linked } = useStore()
   const run = plan.runs[i]
   return (
     <tr className="run-row">
@@ -236,7 +229,10 @@ function RunRow({ i, plan, seg, setPlan }: { i: number; plan: RacePlan; seg: Rac
         <OverrideTime value={seg.timeSec} overridden={seg.overridden} label={`Run ${i + 1} time`} onSet={(v) => setPlan((p) => (p.runs[i].overrideSec = v))} />
       </td>
       <td className="mono">{formatDuration(seg.paceSecPerKm!)}</td>
-      <td><TimeInput value={run.basePaceSec} label={`Run ${i + 1} base pace`} min={60} onChange={(v) => v && setPlan((p) => (p.runs[i].basePaceSec = v))} /></td>
+      <td>
+        <TimeInput value={run.basePaceSec} label={`Run ${i + 1} base pace`} min={60} onChange={(v) => v && setFitness((p) => (p.runs[i].basePaceSec = v))} />
+        {linked && <SourceChip kind={prediction.running.estimates.length ? 'test' : 'manual'} text={prediction.running.estimates.length ? runSourceText(prediction, i) : 'no run test'} />}
+      </td>
       <td><FatigueCell pctV={seg.fatiguePct} sec={seg.fatigueSec} overridden={seg.overridden} /></td>
       <td><NumInput value={run.fatigueAdjPct} min={-100} max={300} step={5} suffix="%" label={`Run ${i + 1} fatigue adjustment`} onChange={(v) => setPlan((p) => (p.runs[i].fatigueAdjPct = v ?? 0))} /></td>
       <td><NumInput value={run.decayPct} min={-20} max={50} step={0.5} suffix="%" label={`Run ${i + 1} pace deterioration`} onChange={(v) => setPlan((p) => (p.runs[i].decayPct = v ?? 0))} /></td>
@@ -249,7 +245,9 @@ function RunRow({ i, plan, seg, setPlan }: { i: number; plan: RacePlan; seg: Rac
   )
 }
 
-function StationRow({ id, plan, seg, setPlan }: { id: StationId; plan: RacePlan; seg: RaceResult['segments'][number]; setPlan: (fn: (p: RacePlan) => void) => void }) {
+function StationRow({ id, plan, seg, setPlan, setFitness }: { id: StationId; plan: RacePlan; seg: RaceResult['segments'][number]; setPlan: SetFn; setFitness: SetFn }) {
+  const { prediction, linked } = useStore()
+  const src = prediction.stations[id]
   const st = plan.stations[id]
   const std = plan.division.stations[id]
   return (
@@ -261,7 +259,10 @@ function StationRow({ id, plan, seg, setPlan }: { id: StationId; plan: RacePlan;
       </td>
       <td><OverrideTime value={seg.timeSec} overridden={seg.overridden} label={`${seg.name} time`} onSet={(v) => setPlan((p) => (p.stations[id].overrideSec = v))} /></td>
       <td />
-      <td><TimeInput value={st.baseSec} label={`${seg.name} base time`} min={1} onChange={(v) => v && setPlan((p) => (p.stations[id].baseSec = v))} /></td>
+      <td>
+        <TimeInput value={st.baseSec} label={`${seg.name} base time`} min={1} onChange={(v) => v && setFitness((p) => (p.stations[id].baseSec = v))} />
+        {linked && <SourceChip kind={src.source} text={src.source === 'test' ? `test ${shortDate(src.testDate)}` : src.source === 'simulation' ? `benchmark wkt ${shortDate(src.testDate)}` : 'no test: estimate'} />}
+      </td>
       <td>
         <FatigueCell pctV={seg.fatiguePct} sec={seg.fatigueSec} overridden={seg.overridden} />
         {seg.restSec > 0 && <div className="muted small">rest {formatDuration(seg.restSec)}</div>}
@@ -287,5 +288,50 @@ function OverrideTime({ value, overridden, onSet, label }: { value: number; over
         </button>
       )}
     </span>
+  )
+}
+
+function shortDate(d?: string) {
+  return d ? d.slice(5).replace('-', '/') : ''
+}
+
+function runSourceText(p: ReturnType<typeof useStore>['prediction'], i: number): string {
+  const f = p.plan.athlete.runTransitionFactor[i] * p.plan.athlete.fatigueSensitivity
+  const base = p.running.riegelFitted ? 'time trials' : p.running.estimates.length > 1 ? 'tests' : 'run test'
+  return i > 0 && Math.abs(f - 1) > 0.03 ? `${base} · fatigue ${f.toFixed(2)}x` : base
+}
+
+function SourceChip({ kind, text }: { kind: 'test' | 'simulation' | 'manual'; text: string }) {
+  return <div className={`src-chip ${kind}`}>{text}</div>
+}
+
+function LinkBanner() {
+  const { data, update, linked, prediction, result } = useStore()
+  const tested = STATION_IDS.filter((id) => prediction.stations[id].source !== 'manual').length
+  const nRun = data.tests.filter((t) => t.category === 'run_tt' || t.category === 'intervals').length
+  const nHybrid = prediction.hybrid.length + (prediction.simulation ? 1 : 0)
+  if (linked) {
+    return (
+      <div className="link-banner on">
+        <div>
+          <strong>Linked to your tests.</strong> Base paces, station times and your fatigue profile come from the Testing tab and update as soon as you log a test.{' '}
+          <span className="muted">
+            Using {nRun} running test{nRun === 1 ? '' : 's'}, {tested}/8 stations tested, {nHybrid} hybrid / benchmark result{nHybrid === 1 ? '' : 's'}, {data.races.length} race{data.races.length === 1 ? '' : 's'}.
+            Your sliders, overrides, breaks and Roxzone stay yours. Editing a base value switches to manual.
+          </span>
+        </div>
+        <a className="btn xs" href="#testing">Add tests</a>
+      </div>
+    )
+  }
+  const diff = result.totals.totalSec - evaluateRace(linkPlanToPrediction(data.activePlan, prediction.plan)).totals.totalSec
+  return (
+    <div className="link-banner off">
+      <div>
+        <strong>Manual fitness inputs.</strong> The calculator is not following your tests. With your latest tests the same race would be{' '}
+        <Delta sec={-diff} /> {diff > 0 ? 'faster' : diff < 0 ? 'slower' : ''}.
+      </div>
+      <button className="btn xs primary" onClick={() => update((d) => (d.settings.linkCalculator = true))}>Link to my tests</button>
+    </div>
   )
 }

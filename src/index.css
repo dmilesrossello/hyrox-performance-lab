@@ -239,3 +239,13 @@ tr:last-child td { border-bottom: 0; }
 .race-table .input.num::-webkit-inner-spin-button, .race-table .input.num::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .race-table .input.num { width: 54px; }
 .race-table td:nth-child(2) .input.time { font-weight: 700; color: var(--text); }
+.link-banner { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--line); font-size: 13px; flex-wrap: wrap; }
+.link-banner > div { flex: 1 1 320px; }
+.link-banner.on { background: rgba(61, 220, 132, 0.07); border-color: rgba(61, 220, 132, 0.35); }
+.link-banner.off { background: rgba(242, 179, 61, 0.07); border-color: rgba(242, 179, 61, 0.35); }
+a.btn { text-decoration: none; display: inline-block; }
+.src-chip { font-size: 10px; margin-top: 2px; text-align: right; white-space: nowrap; }
+.src-chip.test { color: var(--good); }
+.src-chip.simulation { color: #4fd8bb; }
+.src-chip.manual { color: var(--warn); }
+.impact { background: rgba(200, 255, 46, 0.08); border: 1px solid rgba(200, 255, 46, 0.35); border-radius: 10px; padding: 10px 12px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }

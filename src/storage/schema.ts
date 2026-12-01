@@ -16,6 +16,8 @@ export const SCHEMA_VERSION = 1
 export interface AppSettings {
   useCalibration: boolean
   benchmarkAgeGroup: string | null
+  /** Calculator fitness values follow the prediction from tests. */
+  linkCalculator: boolean
 }
 
 /** Manual estimates used by the prediction engine wherever no test exists (never auto-modified). */
@@ -77,7 +79,7 @@ export function defaultData(): AppData {
     predictions: [],
     customBenchmarks: { sources: [], entries: [] },
     venues: [],
-    settings: { useCalibration: true, benchmarkAgeGroup: null },
+    settings: { useCalibration: true, benchmarkAgeGroup: null, linkCalculator: true },
   }
 }
 

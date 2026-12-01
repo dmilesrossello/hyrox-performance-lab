@@ -21,7 +21,7 @@ export function useVenues(): Venue[] {
 const STATUS_LABEL: Record<Venue['status'], string> = { measured: 'your measurement', shared: 'shared / imported', estimate: 'estimate', 'not-published': 'not published: generic estimate' }
 
 export function RoxzonePanel() {
-  const { data, update, result } = useStore()
+  const { data, update, result, plan } = useStore()
   const venues = useVenues()
   const rox = data.activePlan.roxzone
   const venue = venues.find((v) => v.id === rox.venueId) ?? null
@@ -110,7 +110,7 @@ export function RoxzonePanel() {
           <div className="rox-grid">
             <label className="field">
               <span>Roxzone pace (/km)</span>
-              <TimeInput value={rox.movePaceSecPerKm} allowEmpty placeholder={`auto ${formatDuration(roxzoneMovePace(data.activePlan))}`} min={120} onChange={(v) => setRox((r) => (r.movePaceSecPerKm = v))} />
+              <TimeInput value={rox.movePaceSecPerKm} allowEmpty placeholder={`auto ${formatDuration(roxzoneMovePace(plan))}`} min={120} onChange={(v) => setRox((r) => (r.movePaceSecPerKm = v))} />
               <span className="muted small">Empty = run pace + {data.activePlan.model.roxzonePacePenaltyPct}%</span>
             </label>
             <label className="field">
@@ -121,7 +121,7 @@ export function RoxzonePanel() {
               <span>Congestion (total)</span>
               <TimeInput value={rox.congestionSec} onChange={(v) => setRox((r) => (r.congestionSec = v ?? 0))} />
             </label>
-            <Stat label="Roxzone distance" value={`${Math.round(rox.distancePerStationM.reduce((a, b) => a + b, 0))} m`} sub={`at ${formatPace(roxzoneMovePace(data.activePlan))}`} />
+            <Stat label="Roxzone distance" value={`${Math.round(rox.distancePerStationM.reduce((a, b) => a + b, 0))} m`} sub={`at ${formatPace(roxzoneMovePace(plan))}`} />
             <Stat label="Roxzone total" value={formatDuration(result.totals.roxzoneSec)} />
           </div>
         </>

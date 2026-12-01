@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useStore } from '../state/store'
-import { Badge, Card, Info, NumInput, Segmented, TimeInput } from '../components/ui'
+import { Badge, Card, Delta, Info, NumInput, Segmented, TimeInput } from '../components/ui'
 import { emptyTest, newId, testKey, testLabel, type RaceRecord, type TestCategory, type TestRecord } from '../engine/records'
 import { DIVISIONS, DIVISION_IDS, STATION_IDS, STATION_META, type StationId } from '../engine/standards'
 import { isDuplicate, isUsefulPiece, parseErgCSV, pieceToTest, type ErgPiece } from '../engine/ergImport'
@@ -20,8 +20,27 @@ const CATEGORY_INFO: Record<TestCategory, { label: string; help: string }> = {
   custom: { label: 'Custom test', help: 'Anything else you want to track over time (not used by the prediction engine).' },
 }
 
+interface Snapshot {
+  label: string
+  predSec: number
+  calcSec: number
+  pace: number
+  stations: Record<StationId, number>
+  fatigue: number
+}
+
 export function Testing() {
-  const { data, update } = useStore()
+  const { data, update, prediction, result } = useStore()
+  const [snap, setSnap] = useState<Snapshot | null>(null)
+  const track = (label: string) =>
+    setSnap({
+      label,
+      predSec: prediction.realistic.totals.totalSec,
+      calcSec: result.totals.totalSec,
+      pace: prediction.running.freshPaceSec,
+      stations: Object.fromEntries(STATION_IDS.map((id) => [id, prediction.stations[id].baseSec])) as Record<StationId, number>,
+      fatigue: prediction.plan.athlete.fatigueSensitivity,
+    })
   const [tab, setTab] = useState<'tests' | 'races' | 'ergs'>('tests')
   return (
     <div className="stack">
@@ -34,7 +53,8 @@ export function Testing() {
           { value: 'ergs', label: 'Import erg files' },
         ]}
       />
-      {tab === 'tests' ? <TestsPanel /> : tab === 'races' ? <RacesPanel /> : <ErgImportPanel onDone={() => setTab('tests')} />}
+      {snap && <ImpactBanner snap={snap} onClose={() => setSnap(null)} />}
+      {tab === 'tests' ? <TestsPanel track={track} /> : tab === 'races' ? <RacesPanel track={track} /> : <ErgImportPanel track={track} onDone={() => setTab('tests')} />}
       <div className="row gap wrap">
         <button className="btn ghost" onClick={() => download('hyrox-tests.csv', testsToCSV(data.tests), 'text/csv')}>Export tests CSV</button>
         <button className="btn ghost" onClick={() => download('hyrox-races.csv', racesToCSV(data.races), 'text/csv')}>Export races CSV</button>
@@ -52,7 +72,7 @@ function confirmAndRun(msg: string, fn: () => void) {
   if (window.confirm(msg)) fn()
 }
 
-function TestsPanel() {
+function TestsPanel({ track }: { track: (label: string) => void }) {
   const { data, update } = useStore()
   const [draft, setDraft] = useState<TestRecord | null>(null)
   const [historyKey, setHistoryKey] = useState<string | null>(null)
@@ -66,6 +86,7 @@ function TestsPanel() {
   const activeKey = historyKey ?? keys[0]?.[0] ?? null
 
   const save = (t: TestRecord) => {
+    track(`Saved: ${testLabel(t, stationName)} (${formatDuration(t.resultSec)})`)
     update((d) => {
       const i = d.tests.findIndex((x) => x.id === t.id)
       if (i >= 0) d.tests[i] = t
@@ -116,7 +137,7 @@ function TestsPanel() {
                   <td>{t.condition === 'fatigued' ? <Badge tone="warn">fatigued</Badge> : <Badge>fresh</Badge>}</td>
                   <td className="row-actions">
                     <button className="btn xs ghost" onClick={() => setDraft(structuredClone(t))}>Edit</button>
-                    <button className="btn xs ghost danger" onClick={() => confirmAndRun('Delete this test?', () => update((d) => (d.tests = d.tests.filter((x) => x.id !== t.id))))}>Delete</button>
+                    <button className="btn xs ghost danger" onClick={() => confirmAndRun('Delete this test?', () => { track(`Deleted: ${testLabel(t, stationName)}`); update((d) => (d.tests = d.tests.filter((x) => x.id !== t.id))) })}>Delete</button>
                   </td>
                 </tr>
               ))}
@@ -381,11 +402,12 @@ function emptyRace(divisionId: RaceRecord['divisionId']): RaceRecord {
   return { id: newId('race'), date: today(), kind: 'race', name: '', divisionId, totalSec: 0, runSplitsSec: Array(8).fill(null), stationSplitsSec: {}, roxzoneSec: null, notes: '' }
 }
 
-function RacesPanel() {
+function RacesPanel({ track }: { track: (label: string) => void }) {
   const { data, update } = useStore()
   const [draft, setDraft] = useState<RaceRecord | null>(null)
   const sorted = [...data.races].sort((a, b) => b.date.localeCompare(a.date))
   const save = (r: RaceRecord) => {
+    track(`Saved: ${r.name || r.kind} ${formatDuration(r.totalSec, { forceHours: true })}`)
     update((d) => {
       const i = d.races.findIndex((x) => x.id === r.id)
       if (i >= 0) d.races[i] = r
@@ -422,7 +444,7 @@ function RacesPanel() {
                 <td className="small muted">{r.runSplitsSec.filter((x) => x).length}/8 runs · {Object.values(r.stationSplitsSec).filter((x) => x).length}/8 stations</td>
                 <td className="row-actions">
                   <button className="btn xs ghost" onClick={() => setDraft(structuredClone(r))}>Edit</button>
-                  <button className="btn xs ghost danger" onClick={() => confirmAndRun('Delete this result?', () => update((d) => (d.races = d.races.filter((x) => x.id !== r.id))))}>Delete</button>
+                  <button className="btn xs ghost danger" onClick={() => confirmAndRun('Delete this result?', () => { track(`Deleted: ${r.name || r.kind}`); update((d) => (d.races = d.races.filter((x) => x.id !== r.id))) })}>Delete</button>
                 </td>
               </tr>
             ))}
@@ -494,7 +516,7 @@ function RaceForm({ initial, onSave, onCancel }: { initial: RaceRecord; onSave: 
   )
 }
 
-function ErgImportPanel({ onDone }: { onDone: () => void }) {
+function ErgImportPanel({ onDone, track }: { onDone: () => void; track: (label: string) => void }) {
   const { data, update } = useStore()
   const [pieces, setPieces] = useState<(ErgPiece & { selected: boolean; dup: boolean })[]>([])
   const [warnings, setWarnings] = useState<string[]>([])
@@ -547,7 +569,7 @@ function ErgImportPanel({ onDone }: { onDone: () => void }) {
           </div>
           <p className="small muted">The prediction uses your most recent piece per machine, so only tick maximal efforts you want to count as a test.</p>
           <div className="row gap">
-            <button className="btn primary" disabled={!selected.length} onClick={() => { update((d) => d.tests.push(...selected.map((p) => pieceToTest(p, fileName)))); setPieces([]); onDone() }}>
+            <button className="btn primary" disabled={!selected.length} onClick={() => { track(`Imported ${selected.length} erg piece(s)`); update((d) => d.tests.push(...selected.map((p) => pieceToTest(p, fileName)))); setPieces([]); onDone() }}>
               Import {selected.length} piece{selected.length === 1 ? '' : 's'}
             </button>
             <button className="btn ghost" onClick={() => setPieces([])}>Clear</button>
@@ -558,5 +580,33 @@ function ErgImportPanel({ onDone }: { onDone: () => void }) {
         <strong>Best erg benchmarks for HYROX:</strong> a maximal 1,000 m SkiErg and a maximal 1,000 m row on separate days (damper 6, as in the race), plus a 2,000 m row every few months for aerobic power. Concept2 Logbook: Season / Profile → Export CSV.
       </Info>
     </Card>
+  )
+}
+
+function ImpactBanner({ snap, onClose }: { snap: Snapshot; onClose: () => void }) {
+  const { prediction, result, linked } = useStore()
+  const predDelta = prediction.realistic.totals.totalSec - snap.predSec
+  const calcDelta = result.totals.totalSec - snap.calcSec
+  const changes: string[] = []
+  if (Math.abs(prediction.running.freshPaceSec - snap.pace) >= 0.5) changes.push(`run pace ${formatPace(snap.pace)} → ${formatPace(prediction.running.freshPaceSec)}`)
+  for (const id of STATION_IDS) {
+    const now = prediction.stations[id].baseSec
+    if (Math.abs(now - snap.stations[id]) >= 0.5) changes.push(`${STATION_META[id].name} ${formatDuration(snap.stations[id])} → ${formatDuration(now)}`)
+  }
+  const f = prediction.plan.athlete.fatigueSensitivity
+  if (Math.abs(f - snap.fatigue) >= 0.01) changes.push(`fatigue sensitivity ${snap.fatigue.toFixed(2)}x → ${f.toFixed(2)}x`)
+  return (
+    <div className="impact" role="status">
+      <div className="row gap wrap" style={{ justifyContent: 'space-between' }}>
+        <strong>{snap.label}</strong>
+        <button className="btn xs ghost" onClick={onClose} aria-label="Dismiss">×</button>
+      </div>
+      <div>
+        Predicted finish {formatDuration(snap.predSec, { forceHours: true })} → <strong className="mono">{formatDuration(prediction.realistic.totals.totalSec, { forceHours: true })}</strong> <Delta sec={predDelta} />
+        {' · '}
+        {linked ? <>Race calculator {formatDuration(result.totals.totalSec, { forceHours: true })} <Delta sec={calcDelta} /> (linked, updated)</> : <span className="muted">Race calculator is on manual inputs, so it did not change. Link it on the calculator tab.</span>}
+      </div>
+      <div className="small muted">{changes.length ? `What changed: ${changes.join(' · ')}.` : 'No model input changed: this test is not the most recent of its kind, or it is a custom test the engine does not use.'}</div>
+    </div>
   )
 }

@@ -139,3 +139,27 @@ describe('benchmark database', () => {
     expect(() => validateDataset('nope')).toThrow()
   })
 })
+
+import { linkPlanToPrediction } from '../plan'
+
+describe('calculator linked to tests', () => {
+  it('takes fitness from the prediction and keeps the athlete\'s race settings', () => {
+    const user = createPlan('menOpen')
+    user.controls.stationDeltaSec.sledPush = -30
+    user.stations.wallBalls.breaks = 3
+    user.runs[2].overrideSec = 300
+    user.athlete.recoveryCapacity = 1.4
+    const pred = createPlan('menOpen', { runPaceSec: 250, stationBases: { skierg: 240 } })
+    pred.athlete.fatigueSensitivity = 1.2
+    const linked = linkPlanToPrediction(user, pred)
+    expect(linked.runs[0].basePaceSec).toBe(250)
+    expect(linked.stations.skierg.baseSec).toBe(240)
+    expect(linked.athlete.fatigueSensitivity).toBe(1.2)
+    expect(linked.athlete.recoveryCapacity).toBe(1.4)
+    expect(linked.controls.stationDeltaSec.sledPush).toBe(-30)
+    expect(linked.stations.wallBalls.breaks).toBe(3)
+    expect(linked.runs[2].overrideSec).toBe(300)
+    // a faster test result makes the linked calculator faster
+    expect(evaluateRace(linked).totals.totalSec).toBeLessThan(evaluateRace(user).totals.totalSec)
+  })
+})

@@ -12,9 +12,9 @@ import type { StationId } from '../engine/standards'
 const PRESETS = [90, 85, 80, 75, 70, 65, 60].map((m) => m * 60)
 
 export function Target() {
-  const { data, update, prediction } = useStore()
+  const { data, update, prediction, plan: calcPlan } = useStore()
   const [source, setSource] = useState<'calculator' | 'prediction'>('calculator')
-  const plan = source === 'calculator' ? data.activePlan : prediction.plan
+  const plan = source === 'calculator' ? calcPlan : prediction.plan
   const target = data.profile.targetSec ?? 85 * 60
   const weights = useMemo(() => {
     const w: Partial<Record<StationId, number>> = {}

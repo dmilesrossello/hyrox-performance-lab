@@ -11,8 +11,7 @@ import { C, SERIES, axisProps, tooltipStyle } from '../components/chartTheme'
 const fmt = (v: unknown) => formatDuration(Number(v))
 
 export function Analytics() {
-  const { data, result, prediction, benchmarks } = useStore()
-  const plan = data.activePlan
+  const { data, result, prediction, benchmarks, plan } = useStore()
   const bms = useMemo(() => benchmarksFor(benchmarks, plan.division.id, data.settings.benchmarkAgeGroup), [benchmarks, plan.division.id, data.settings.benchmarkAgeGroup])
   const weakness = useMemo(() => weaknessProfile(plan, result, bms), [plan, result, bms])
   const opps = useMemo(() => improvementOpportunities(plan), [plan])

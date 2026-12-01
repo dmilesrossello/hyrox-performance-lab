@@ -29,7 +29,7 @@ export function Prediction({ goTo }: { goTo: (tab: string) => void }) {
           <span className="muted small">80% range {formatDuration(p.percentiles.p10, { forceHours: true })} to {formatDuration(p.percentiles.p90, { forceHours: true })}. This is model uncertainty from your inputs, not a validated statistical confidence interval.</span>
         </div>
         <div className="row gap wrap">
-          <button className="btn primary" onClick={() => { update((d) => (d.activePlan = structuredClone(p.plan))); flash('Loaded into the race calculator'); goTo('calculator') }}>Load into race calculator</button>
+          {data.settings.linkCalculator ? <span className="badge good">Race calculator is linked to these results</span> : <button className="btn primary" onClick={() => { update((d) => (d.settings.linkCalculator = true)); flash('Calculator linked to your tests'); goTo('calculator') }}>Link race calculator to my tests</button>}
           <button
             className="btn"
             onClick={() => {
@@ -161,7 +161,7 @@ export function Prediction({ goTo }: { goTo: (tab: string) => void }) {
         </div>
       </div>
       <Info>
-        The prediction engine never edits the calculator by itself. Use <strong>Load into race calculator</strong> to start experimenting from the prediction.
+        While the race calculator is linked, every test you log flows straight into it: fitness values come from here, and your race settings (sliders, breaks, overrides, Roxzone) stay as you set them.
       </Info>
     </div>
   )

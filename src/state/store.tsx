@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { LocalStorageRepository, type DataRepository } from '../storage/repository'
 import type { AppData } from '../storage/schema'
-import { createPlan } from '../engine/plan'
+import { createPlan, linkPlanToPrediction } from '../engine/plan'
 import { predict, type PredictionResult } from '../engine/prediction'
 import { evaluateRace, type RaceResult } from '../engine/race'
 import { BUILTIN_DATASET, mergeDatasets, type BenchmarkDataset } from '../engine/benchmarks'
@@ -13,6 +13,11 @@ interface Store {
   /** Immutable update: receives a draft clone, mutate it freely. */
   update: (fn: (draft: AppData) => void) => void
   replace: (data: AppData) => void
+  /** Effective calculator plan (linked to tests unless the athlete unlinked it). */
+  plan: RacePlan
+  linked: boolean
+  /** Edit fitness inputs of the calculator: unlinks it from tests first, keeping current values. */
+  editFitness: (fn: (plan: RacePlan) => void) => void
   /** Live evaluation of the calculator plan. */
   result: RaceResult
   /** Prediction from tests + races. */
@@ -60,8 +65,10 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
     })
   }, [])
 
-  const result = useMemo(() => evaluateRace(data.activePlan), [data.activePlan])
-  const predictionBasePlan = useMemo(() => predictionBase(data), [data])
+  // Only recompute the prediction when its inputs change (not on every calculator slider move).
+  const predKey = JSON.stringify([data.activePlan.division, data.activePlan.model, data.manual])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const predictionBasePlan = useMemo(() => predictionBase(data), [predKey])
   const prediction = useMemo(
     () =>
       predict(predictionBasePlan, data.tests, data.races, {
@@ -72,9 +79,23 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
       }),
     [predictionBasePlan, data.tests, data.races, data.settings.useCalibration],
   )
+  const linked = data.settings.linkCalculator
+  const plan = useMemo(() => (linked ? linkPlanToPrediction(data.activePlan, prediction.plan) : data.activePlan), [linked, data.activePlan, prediction.plan])
+  const result = useMemo(() => evaluateRace(plan), [plan])
+  const editFitness = useCallback(
+    (fn: (p: RacePlan) => void) =>
+      update((d) => {
+        if (d.settings.linkCalculator) {
+          d.activePlan = structuredClone(plan)
+          d.settings.linkCalculator = false
+        }
+        fn(d.activePlan)
+      }),
+    [plan, update],
+  )
   const benchmarks = useMemo(() => mergeDatasets(BUILTIN_DATASET, data.customBenchmarks), [data.customBenchmarks])
 
-  const value: Store = { data, update, replace: setData, result, prediction, benchmarks, predictionBasePlan }
+  const value: Store = { data, update, replace: setData, plan, linked, editFitness, result, prediction, benchmarks, predictionBasePlan }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 

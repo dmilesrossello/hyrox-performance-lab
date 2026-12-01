@@ -19,7 +19,7 @@ const TEMPLATES: { name: string; notes: string; make: (p: RacePlan) => RacePlan 
 ]
 
 export function Scenarios({ goTo }: { goTo: (t: string) => void }) {
-  const { data, update } = useStore()
+  const { data, update, plan: calcPlan } = useStore()
   const results = useMemo(() => data.scenarios.map((s) => ({ s, r: evaluateRace(s.plan) })), [data.scenarios])
   const [baseId, setBaseId] = useState<string | null>(null)
   const [cmpId, setCmpId] = useState<string | null>(null)
@@ -47,9 +47,9 @@ export function Scenarios({ goTo }: { goTo: (t: string) => void }) {
         subtitle="Each scenario keeps its own full race plan. Load one into the calculator to edit any segment, then save it back."
         actions={
           <div className="row gap wrap">
-            <button className="btn" onClick={() => add(`Calculator ${today()}`, data.activePlan)}>+ From calculator</button>
+            <button className="btn" onClick={() => add(`Calculator ${today()}`, calcPlan)}>+ From calculator</button>
             {TEMPLATES.map((t) => (
-              <button key={t.name} className="btn ghost xs" onClick={() => add(t.name, t.make(base ? base.s.plan : data.activePlan), t.notes)} title={`${t.notes} Based on ${base ? base.s.name : 'the calculator'}.`}>
+              <button key={t.name} className="btn ghost xs" onClick={() => add(t.name, t.make(base ? base.s.plan : calcPlan), t.notes)} title={`${t.notes} Based on ${base ? base.s.name : 'the calculator'}.`}>
                 + {t.name.slice(4)}
               </button>
             ))}
@@ -88,8 +88,8 @@ export function Scenarios({ goTo }: { goTo: (t: string) => void }) {
                     <td className="mono">{formatPace(r.totals.avgRunPaceSec)}</td>
                     <td>{s.id === base?.s.id ? <Badge>baseline</Badge> : <><Delta sec={d} /> <span className="small muted">{((d / base!.r.totals.totalSec) * 100).toFixed(1)}%</span></>}</td>
                     <td className="row-actions">
-                      <button className="btn xs" onClick={() => { update((dd) => (dd.activePlan = structuredClone(s.plan))); goTo('calculator') }}>Edit in calculator</button>
-                      <button className="btn xs ghost" title="Overwrite this scenario with the current calculator plan" onClick={() => window.confirm(`Overwrite "${s.name}" with the calculator plan?`) && patch(s.id, (x) => (x.plan = structuredClone(data.activePlan)))}>Save calculator here</button>
+                      <button className="btn xs" onClick={() => { update((dd) => { dd.activePlan = structuredClone(s.plan); dd.settings.linkCalculator = false }); goTo('calculator') }}>Edit in calculator</button>
+                      <button className="btn xs ghost" title="Overwrite this scenario with the current calculator plan" onClick={() => window.confirm(`Overwrite "${s.name}" with the calculator plan?`) && patch(s.id, (x) => (x.plan = structuredClone(calcPlan)))}>Save calculator here</button>
                       <button className="btn xs ghost" onClick={() => setBaseId(s.id)}>Set baseline</button>
                       <button className="btn xs ghost" onClick={() => add(`${s.name} (copy)`, s.plan, s.notes)}>Duplicate</button>
                       <button className="btn xs ghost danger" onClick={() => window.confirm(`Delete "${s.name}"?`) && update((dd) => (dd.scenarios = dd.scenarios.filter((x) => x.id !== s.id)))}>Delete</button>
