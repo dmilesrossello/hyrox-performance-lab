@@ -335,3 +335,27 @@ details.more > summary { cursor: pointer; color: var(--text-2); font-size: 13px;
   .wp-cols { columns: 1; }
 }
 .section-h { font-size: 16px; margin-top: 8px; }
+
+/* ---------- system map ---------- */
+.arch { display: flex; flex-direction: column; gap: 16px; }
+.arch-card { gap: 10px; }
+.arch-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.arch-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.arch-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-2); }
+.arch-stage { position: relative; }
+.arch-canvas { overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); max-height: 76vh; cursor: grab; touch-action: pan-x pan-y; }
+.arch-canvas:active { cursor: grabbing; }
+.arch-canvas svg { display: block; user-select: none; }
+.arch-lane { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; fill: var(--text-2); font-family: var(--font); }
+.arch-lane-sub { font-size: 11px; fill: var(--text-3); font-family: var(--font); }
+.arch-kind { font-size: 9px; font-weight: 600; letter-spacing: 0.08em; fill: var(--text-3); font-family: var(--font); }
+.arch-label { font-size: 13px; font-weight: 600; fill: var(--text); font-family: var(--font); }
+.arch-edge-label { font-size: 10px; fill: var(--text-2); font-family: var(--font); }
+.arch-node { cursor: pointer; outline: none; transition: opacity 0.12s; }
+.arch-node:hover rect:first-child, .arch-node:focus-visible rect:first-child { stroke: var(--text-3); }
+.arch-detail { position: absolute; top: 10px; right: 10px; bottom: 10px; width: 320px; overflow-y: auto; background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(6px); border: 1px solid var(--line-2); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); }
+.arch-close { position: absolute; top: 8px; right: 8px; font-size: 16px; line-height: 1; }
+.arch-tile { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 8px; background: var(--surface-3); flex: none; }
+.arch-kind-html { font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+.arch-detail .btn.link { text-align: left; }
+@media (max-width: 760px) { .arch-detail { position: static; width: auto; margin-top: 10px; box-shadow: none; } }
