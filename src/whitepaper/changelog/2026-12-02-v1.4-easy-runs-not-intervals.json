@@ -1,0 +1,8 @@
+{
+  "date": "2026-12-02",
+  "version": "1.4",
+  "changes": [
+    "Watch files: a continuous run split by auto-laps (e.g. an easy run with a lap every 1 km) is no longer saved as an interval test, so its easy pace no longer slows your predicted run pace. Only its decoupling and drift are kept (section 11).",
+    "Watch files: interval tests need recoveries between reps (a rest lap, or jog laps in a repeating fast / slow pattern). Warm-up, cool-down and jog laps 20% or more slower than your fast laps are left out of the reps."
+  ]
+}
