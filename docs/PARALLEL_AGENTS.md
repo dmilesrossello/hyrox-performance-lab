@@ -21,6 +21,18 @@ app updates from `main`.
    cd ../hyrox-zones && npm ci && claude
    ```
 
+4. **Other platforms (Codex, Jules, Copilot).** They all read `AGENTS.md`. Write the task as an issue
+   with the **Agent task** form, label it with its lane and platform (for example `lane:views` and
+   `agent:codex`), and give the issue to that platform. Keep engine and storage work with Claude.
+   Setup steps for each platform and the monthly cost are in the `hyrox-agent-platform` repo
+   (`docs/multi-platform-setup.md`).
+
+## Independent review
+
+Have a different platform review each PR: Codex reviews Claude's PRs (comment `@codex review`), and a
+Claude thread reviews PRs from Codex, Jules or Copilot ("review PR #N"). Reviews are advice; CI and your
+merge are the gate.
+
 ## Picking tasks that do not collide
 
 Agents can work side by side when their tasks sit in different lanes (see the table in `AGENTS.md`):

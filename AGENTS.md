@@ -9,10 +9,19 @@ One task, one agent, one branch, one pull request. Each agent starts from the la
 inside its lane (below), keeps the PR small, and opens it as soon as tests pass. CI checks every PR on its
 own, so parallel PRs never cancel each other. Nobody pushes to `main` directly; `main` deploys the live app.
 
+## Where tasks come from
+
+Tasks are GitHub issues made from the **Agent task** form. Each has one `lane:*` label, one `agent:*`
+label saying which platform should pick it up (`agent:claude`, `agent:codex`, `agent:jules`,
+`agent:copilot` or `agent:any`) and a `status:*` label. When you take an issue, set it to
+`status:in-progress` if you can, and open your PR with `Closes #N`. Engine and Storage issues stay with
+Claude, and only one of each is in progress at a time. Ad-hoc tasks given directly in a chat are fine too.
+
 ## Before you start
 
-1. `git fetch origin main` and branch from `origin/main`. Name the branch after the task
-   (`claude/<short-task>` or `agent/<short-task>`).
+1. `git fetch origin main` and branch from `origin/main`. Name the branch after your platform and the task
+   (`claude/<short-task>`, `codex/<short-task>`, `jules/<short-task>`, `copilot/<short-task>` or
+   `agent/<short-task>`; platforms that name branches themselves are fine).
 2. Say which lane you are in, in the PR description. If the task needs two lanes, prefer two PRs
    (for example: engine change first, then the view that shows it).
 3. `npm ci`, then `npm test` to confirm a green start.
@@ -59,5 +68,6 @@ the PR under "Follow-ups" instead of doing it.
 ## Never
 
 - Push to `main`, force-push someone else's branch, or merge your own PR without the owner's go-ahead.
+- Add API keys, paid services or cloud resources without the owner's explicit go-ahead.
 - Invent benchmark numbers, or commit secrets or personal athlete data.
 - Skip or delete a test to get green.
