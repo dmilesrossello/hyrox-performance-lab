@@ -46,6 +46,7 @@ export const OTHER_ASSUMPTIONS: { label: string; value: string; kind: Kind; text
   { label: 'Generic Roxzone distance', value: '95 m per station', kind: 'assumption', text: 'Used for venues without measured metres, from a whole-race estimate of about 760 m.' },
   { label: 'Snapshot rule', value: '1 a day, 1 a week minimum', kind: 'assumption', text: 'Automatic predictions are saved at most once a day when anything changes, and at least weekly when the app is opened.' },
   { label: 'Accuracy window', value: '6 months', kind: 'assumption', text: 'Predictions made up to 183 days before a race are compared with its result.' },
+  { label: 'Easy lap in a watch file', value: '20% slower', kind: 'assumption', text: 'A run lap this much slower than your fast laps (median of the faster half) is easy running, not an interval rep. A continuous run with auto-laps is never an interval test.' },
   { label: 'Short lap = rest', value: 'under 45 s, no distance', kind: 'assumption', text: 'In watch files, a quick lap press without distance (e.g. in the Roxzone) is treated as rest, not a station.' },
   { label: 'Stale test age', value: '120 days', kind: 'assumption', text: 'Tests older than this lower the data-confidence score.' },
 ]

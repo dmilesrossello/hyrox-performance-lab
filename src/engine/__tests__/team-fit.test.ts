@@ -125,15 +125,60 @@ describe('FIT files', () => {
     expect(d.stations.sledPush.source).toBe('simulation')
   })
 
-  it('turns plain run laps into intervals with fade and cardiac drift', () => {
-    const laps = [240, 242, 245, 250, 252, 256].map((s, i) => ({ d: 1000, s, hr: 160 + i * 2 }))
+  it('turns run reps with recovery laps into intervals with fade and cardiac drift', () => {
+    // 6 x 1 km with 30 s standing rests (lap presses without distance)
+    const reps = [240, 242, 245, 250, 252, 256]
+    const laps = reps.flatMap((s, i) => [{ d: 1000, s, hr: 160 + i * 2 }, ...(i < reps.length - 1 ? [{ d: 0, s: 30, hr: 140 }] : [])])
     const act = parseFit(makeFit(laps))
     const a = analyseFit(act, guessRoles(act))
     expect(a.fadePct).toBeCloseTo(((254 - 241) / 241) * 100, 1)
     expect(a.cardiacDriftPct!).toBeGreaterThan(a.fadePct!)
     const [t] = fitToTests(act, a, 'reps.fit')
     expect(t.category).toBe('intervals')
-    expect(t.splitsSec).toEqual([240, 242, 245, 250, 252, 256])
+    expect(t.splitsSec).toEqual(reps)
+  })
+
+  it('keeps an easy run with auto-laps out of the interval estimate', () => {
+    // 10 km easy at about 5:35/km, auto-lap every 1 km plus a short last lap, steady heart rate
+    const paces = [345, 336, 333, 335, 331, 334, 338, 332, 336, 334]
+    const laps = [...paces.map((s, i) => ({ d: 1000, s, hr: 138 + i })), { d: 420, s: 140, hr: 149 }]
+    const recs = Array.from({ length: 1200 }, () => ({ speed: 3, hr: 142 }))
+    const act = parseFit(makeFit(laps, recs))
+    const roles = guessRoles(act)
+    expect(roles.every((r) => r === 'run')).toBe(true)
+    const tests = fitToTests(act, analyseFit(act, roles), 'easy.fit', roles)
+    expect(tests.map((t) => t.category)).not.toContain('intervals')
+    expect(tests).toHaveLength(0) // the import panel saves durability metrics only
+    // and the prediction's fresh pace is untouched by it
+    const base = createPlan('menOpen')
+    const none = buildPlanFromTests(base, [], '2026-12-01')
+    const after = buildPlanFromTests(base, tests, '2026-12-01')
+    expect(after.running.freshPaceSec).toBe(none.running.freshPaceSec)
+  })
+
+  it('does not take one slow hilly lap in an easy run for a recovery', () => {
+    const paces = [334, 336, 333, 420, 335, 331, 334, 410, 336, 334]
+    const act = parseFit(makeFit(paces.map((s) => ({ d: 1000, s, hr: 140 }))))
+    const roles = guessRoles(act)
+    expect(roles.every((r) => r === 'run')).toBe(true)
+    expect(fitToTests(act, analyseFit(act, roles), 'hills.fit', roles)).toHaveLength(0)
+  })
+
+  it('reads jog recoveries as rest and leaves the warm-up out of the reps', () => {
+    // 2 km warm-up lap, then 5 x (1 km rep, 400 m jog), then a cool-down lap
+    const reps = [238, 240, 241, 243, 246]
+    const laps = [
+      { d: 2000, s: 680, hr: 130 },
+      ...reps.flatMap((s, i) => [{ d: 1000, s, hr: 165 + i }, ...(i < reps.length - 1 ? [{ d: 400, s: 160, hr: 145 }] : [])]),
+      { d: 1500, s: 520, hr: 140 },
+    ]
+    const act = parseFit(makeFit(laps))
+    const roles = guessRoles(act)
+    expect(roles).toEqual(['run', 'run', 'rest', 'run', 'rest', 'run', 'rest', 'run', 'rest', 'run', 'run'])
+    const tests = fitToTests(act, analyseFit(act, roles), 'track.fit', roles)
+    expect(tests).toHaveLength(1)
+    expect(tests[0].category).toBe('intervals')
+    expect(tests[0].splitsSec).toEqual(reps)
   })
 
   it('measures aerobic decoupling and uses it in the endurance factor', () => {
