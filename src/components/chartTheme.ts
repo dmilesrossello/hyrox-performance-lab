@@ -6,7 +6,7 @@ export const C = {
   grid: '#1f232a',
   axis: '#7d8590',
   text: '#e8eaed',
-  accent: '#8fa8ff',
+  accent: '#c8f04a',
   muted: '#4d545e',
   good: '#45c98a',
   bad: '#ef6b6b',

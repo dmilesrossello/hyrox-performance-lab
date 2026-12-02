@@ -14,8 +14,11 @@ Live app: https://dmilesrossello.github.io/hyrox-performance-lab/
   races, plans and settings, plus a doubles team (D-Molition) whose prediction combines both partners:
   runs at the slower partner's pace, stations split by who is faster, with a suggested work split you can
   override.
-- **Overview**: one screen with the predicted finish and range, where the time goes (fresh vs fatigue),
-  the three biggest gains and the next test that would sharpen the prediction.
+- **Four sections**: Race (summary, race plan, likely range), Train (log, target, where to gain,
+  scenarios), Progress (over time, accuracy) and Method (white paper, benchmarks, system map, data and
+  settings), with a profile switcher in the top bar and a bottom tab bar on phones.
+- **Race summary**: one big predicted finish with its likely range and target, a strip showing how the
+  race time is spent, and the next three moves: biggest gain, prediction confidence and progress.
 - **Watch files (FIT)**: upload a .fit activity from Garmin, COROS, Polar, Suunto or Wahoo. The browser
   decodes it, labels laps (runs, stations in race order), and measures aerobic decoupling, cardiac drift,
   run fade and run-after-station slowdown. Saving turns it into tests that feed the fatigue model.
@@ -44,7 +47,7 @@ Live app: https://dmilesrossello.github.io/hyrox-performance-lab/
   running vs station combinations, all solved through the fatigue model.
 - **Benchmarks**: sourced data only, labelled official, third-party, scientific or estimated. Import more
   with `scripts/pyrox_benchmarks.py`.
-- **System map**: an interactive diagram of how every part connects (Insights → System map), defined in
+- **System map**: an interactive diagram of how every part connects (Method → System map), defined in
   `src/architecture/graph.ts` and exported to [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) with `npm run diagram`.
 - **Data**: everything persists in the browser. You can edit and delete records, export JSON or CSV, and
   import a backup.

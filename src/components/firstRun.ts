@@ -76,9 +76,8 @@ export function guideSteps(data: Pick<AppData, 'tests' | 'races'>): GuideStep[] 
     {
       id: 'progress',
       title: 'Track progress',
-      text: 'Keep logging tests as you train. From the second day with your own data, the Progress card below shows how your predicted finish moves.',
-      page: 'overview',
-      anchor: 'progress',
+      text: 'Keep logging tests as you train. From the second day with your own data, the Progress page shows how your predicted finish moves.',
+      page: 'progress',
       action: 'See progress',
       done: ownDays(data) >= 2,
     },

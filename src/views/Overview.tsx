@@ -1,98 +1,96 @@
 import { useMemo } from 'react'
 import { useStore } from '../state/store'
-import { Badge, Card, Stat } from '../components/ui'
-import { formatDuration, formatPace } from '../engine/time'
+import { formatDuration } from '../engine/time'
 import { improvementOpportunities } from '../engine/analytics'
-import { STATION_META } from '../engine/standards'
-import { testLabel } from '../engine/records'
 import { C } from '../components/chartTheme'
-import { AthleteProgress } from '../components/ProgressPanel'
-import { ExampleDataBanner, FirstRunGuide } from '../components/FirstRunGuide'
+import { ExampleDataBanner, ExampleDataTag, FirstRunGuide } from '../components/FirstRunGuide'
 
-/** One-screen summary for an athlete: the finish time, where it goes, and what to do next. */
+const hms = (s: number) => formatDuration(s, { forceHours: true })
+
+/** One-screen summary for an athlete: one big number, how the race is spent, and the next three moves. */
 export function Overview({ goTo }: { goTo: (t: string) => void }) {
   const { data, prediction: p } = useStore()
   const r = p.realistic
   const t = r.totals
   const opps = useMemo(() => improvementOpportunities(p.plan).slice(0, 3), [p.plan])
-  const max = Math.max(...r.segments.map((s) => s.timeSec))
-  const recent = [...data.tests].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5)
   const target = data.profile.targetSec
+  const gap = target ? t.totalSec - target : 0
+  const blocks = [
+    ...r.segments.map((s) => ({ key: s.key, name: s.name, sec: s.timeSec, color: s.kind === 'run' ? C.run : C.station })),
+    { key: 'roxzone', name: 'Roxzone (all transitions)', sec: t.roxzoneSec, color: C.roxzone },
+  ]
+  const q = p.dataQuality
 
   return (
     <div className="stack">
-      <FirstRunGuide goTo={goTo} />
       <ExampleDataBanner goTo={goTo} />
-      <div className="kpis">
-        <Stat label="Predicted finish" value={formatDuration(t.totalSec, { forceHours: true })} sub={`${formatDuration(p.optimisticSec, { forceHours: true })} to ${formatDuration(p.conservativeSec, { forceHours: true })} likely`} />
-        <Stat label="Running" value={formatDuration(t.runSec)} sub={`${formatPace(t.avgRunPaceSec)} average`} />
-        <Stat label="Stations" value={formatDuration(t.stationSec)} sub={`${Math.round(t.stationShare * 100)}% of the race`} />
-        <Stat label="Roxzone" value={formatDuration(t.roxzoneSec)} sub={`${Math.round(t.roxzoneShare * 100)}% of the race`} />
-        {target ? (
-          <Stat label="Target" value={formatDuration(target, { forceHours: true })} sub={t.totalSec <= target ? 'On track' : `${formatDuration(t.totalSec - target)} to find`} tone={t.totalSec <= target ? 'good' : undefined} />
-        ) : (
-          <Stat label="Data confidence" value={p.dataQuality.label} sub={`${p.dataQuality.score}/100 from ${data.tests.length} tests`} />
-        )}
-      </div>
 
-      <AthleteProgress />
-
-      <div className="grid-2">
-        <Card title="Where the time goes" subtitle="Solid = fresh ability, faded = time lost to fatigue.">
-          <div className="bars">
-            {r.segments.map((s) => {
-              const col = s.kind === 'run' ? C.run : C.station
-              return (
-                <div className="bar-row" key={s.key}>
-                  <span className="name">{s.name}</span>
-                  <span className="track" style={{ display: 'flex' }}>
-                    <span className="fill" style={{ width: `${((s.timeSec - s.fatigueSec) / max) * 100}%`, background: col, borderRadius: '4px 0 0 4px' }} />
-                    <span className="fill fat" style={{ width: `${(s.fatigueSec / max) * 100}%`, background: col, borderRadius: '0 4px 4px 0' }} />
-                  </span>
-                  <span className="val">{formatDuration(s.timeSec)}</span>
-                </div>
-              )
-            })}
+      <section className="hero-panel" aria-label="Predicted finish">
+        <div className="hero-top">
+          <div>
+            <div className="eyebrow">{data.profile.name ? `${data.profile.name} · ` : ''}Predicted finish · {p.plan.division.name}</div>
+            <div className="hero-num">{hms(t.totalSec)}</div>
+            <div className="hero-sub">
+              Likely between <strong>{hms(p.optimisticSec)}</strong> and <strong>{hms(p.conservativeSec)}</strong>
+              <ExampleDataTag />
+            </div>
           </div>
-        </Card>
-
-        <div className="stack">
-          <Card title="Biggest gains" subtitle="Race time saved per minute you take out of each area, including less fatigue later.">
-            <div>
-              {opps.map((o, i) => (
-                <div className="list-row" key={o.key}>
-                  <span><span className="muted mono">{i + 1}</span>&nbsp;&nbsp;{o.name}</span>
-                  <span className="mono">-{formatDuration(o.savingPerMinuteSec)}</span>
-                </div>
-              ))}
+          {target ? (
+            <div className={`hero-target ${gap <= 0 ? 'ok' : ''}`}>
+              <span className="eyebrow">Target {hms(target)}</span>
+              <strong>{gap <= 0 ? 'On track' : `${formatDuration(gap)} to find`}</strong>
+              {gap > 0 && <button className="btn xs ghost" onClick={() => goTo('target')}>See how</button>}
             </div>
-            <button className="btn xs ghost" onClick={() => goTo('target')}>Plan a target time</button>
-          </Card>
-
-          <Card title="Make the prediction sharper" actions={<Badge tone={p.dataQuality.score >= 50 ? 'good' : 'warn'}>{p.dataQuality.label}</Badge>}>
-            <ul className="plain small">
-              {p.dataQuality.notes.slice(0, 3).map((n, i) => <li key={i} className="muted">{n}</li>)}
-              {!p.dataQuality.notes.length && <li className="muted">Coverage is strong. Log races to calibrate further.</li>}
-            </ul>
-            <div className="row gap wrap">
-              <button className="btn xs primary" onClick={() => goTo('testing')}>Log a test</button>
-              <button className="btn xs ghost" onClick={() => goTo('prediction')}>How it's calculated</button>
-            </div>
-          </Card>
-
-          <Card title="Recent tests">
-            <div>
-              {recent.map((x) => (
-                <div className="list-row" key={x.id}>
-                  <span>{testLabel(x, (id) => STATION_META[id].name)}{x.fit && <span className="muted small"> · watch</span>}</span>
-                  <span className="muted small mono">{x.date}</span>
-                </div>
-              ))}
-              {!recent.length && <p className="muted small">No tests yet.</p>}
-            </div>
-          </Card>
+          ) : (
+            <button className="btn ghost" onClick={() => goTo('target')}>Set a target time</button>
+          )}
         </div>
+
+        <div className="race-strip" role="img" aria-label="How the race time is spent, segment by segment">
+          {blocks.map((b) => (
+            <span key={b.key} style={{ flexGrow: b.sec, background: b.color }} title={`${b.name} · ${formatDuration(b.sec)}`} />
+          ))}
+        </div>
+        <div className="strip-legend">
+          <span><i style={{ background: C.run }} />Running <b>{formatDuration(t.runSec)}</b></span>
+          <span><i style={{ background: C.station }} />Stations <b>{formatDuration(t.stationSec)}</b></span>
+          <span><i style={{ background: C.roxzone }} />Roxzone <b>{formatDuration(t.roxzoneSec)}</b></span>
+          <button className="btn link small" onClick={() => goTo('calculator')}>Segment by segment</button>
+        </div>
+      </section>
+
+      <div className="moves">
+        <section className="move">
+          <div className="eyebrow">Biggest gain</div>
+          {opps[0] && (
+            <>
+              <div className="move-big">{opps[0].name}</div>
+              <p className="muted small">Each minute you take out here saves <b className="mono">{formatDuration(opps[0].savingPerMinuteSec)}</b> on race day, fatigue included.</p>
+            </>
+          )}
+          {opps.length > 1 && (
+            <p className="muted small">Then {opps.slice(1).map((o) => o.name).join(' and ')}.</p>
+          )}
+          <button className="btn xs ghost" onClick={() => goTo('analytics')}>Where to gain</button>
+        </section>
+
+        <section className="move">
+          <div className="eyebrow">Prediction confidence</div>
+          <div className="move-big">{q.label}</div>
+          <div className="meter" aria-label={`${q.score} out of 100`}><span style={{ width: `${q.score}%` }} /></div>
+          <p className="muted small">{q.notes[0] ?? 'Coverage is strong. Log races to calibrate further.'}</p>
+          <button className="btn xs primary" onClick={() => goTo('testing')}>Log training</button>
+        </section>
+
+        <section className="move">
+          <div className="eyebrow">Progress</div>
+          <div className="move-big">{data.tests.length} {data.tests.length === 1 ? 'test' : 'tests'} logged</div>
+          <p className="muted small">Every test replays the prediction for that day, so you can see the finish time move as you train.</p>
+          <button className="btn xs ghost" onClick={() => goTo('progress')}>See progress</button>
+        </section>
       </div>
+
+      <FirstRunGuide goTo={goTo} />
     </div>
   )
 }
