@@ -47,13 +47,16 @@ export interface AppData {
 
 const today = () => new Date().toISOString().slice(0, 10)
 
+/** Note carried by every example test, so the app can tell example data from the athlete's own. */
+export const EXAMPLE_NOTE = 'Example from the brief: replace with your own results.'
+
 /** Example tests matching the product brief, so the app opens with a working prediction. */
 export function demoTests(): TestRecord[] {
   const d = today()
   const mk = (p: Partial<TestRecord> & Pick<TestRecord, 'category' | 'resultSec'>): TestRecord => ({
     ...emptyTest(p.category, d),
     ...p,
-    notes: 'Example from the brief: replace with your own results.',
+    notes: EXAMPLE_NOTE,
   })
   return [
     mk({ category: 'run_tt', distanceM: 5000, resultSec: 22 * 60 }),
