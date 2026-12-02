@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-02",
+  "version": "1.4",
+  "changes": [
+    "Progress over time on Overview and the team page: the prediction replayed on each day data was logged, using only what was known that day, plus trends of repeated tests (section 15)."
+  ]
+}

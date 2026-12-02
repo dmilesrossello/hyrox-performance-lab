@@ -149,6 +149,16 @@ logged result, snapshots from 1-183 days before it (same division) are paired wi
 predicted - actual, MAE, bias, P10-P90 coverage, by horizon (1-7, 8-28, 29-56, 57-183 days), by model
 version, and per segment for races with splits. Team snapshots and results are stored on the workspace.
 
+### Progress over time
+
+`src/engine/progress.ts`. For each day on which a test or race was logged (last 40 days with data), the
+full prediction is re-run with only the tests and races dated on or before that day, and that day as
+"today" for test ageing. It uses the current model settings (so the line shows the athlete changing, not
+the model) and 120 simulated races per point instead of 300, so the range is a guide (assumption). The
+team line replays both partners to the same days and combines them with the doubles model. Test trends
+group repeated tests like the Tests page history (same kind, distance or station), need two or more
+results, and show latest vs first result in %. Shown on Overview and on the team page.
+
 ## Sources
 
 - HYROX 25/26 Singles Rulebook R1: https://hyroxdach.com/wp-content/uploads/2025/06/25_26-Singles-Rulebook_en_R1.pdf

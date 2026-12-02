@@ -57,6 +57,7 @@ flowchart LR
     levers["Improvement levers"]
     target["Target solver"]
     scenarios["Scenarios"]
+    progress["Progress replay"]
   end
   subgraph app["App"]
     direction TB
@@ -125,6 +126,8 @@ flowchart LR
   levers -->|"strategies"| target
   race -->|"solve through model"| target
   race -->|"evaluate plans"| scenarios
+  prediction -->|"replay per day"| progress
+  team -->|"team replay"| progress
   store -->|"live data"| p_overview
   store -->|"live data"| p_plan
   store -->|"live data"| p_prediction
@@ -143,6 +146,8 @@ flowchart LR
   scenarios -->|"comparison"| p_scenarios
   accuracy -->|"error by lead time"| p_accuracy
   accuracy -->|"team accuracy"| p_team
+  progress -->|"finish over time"| p_overview
+  progress -->|"team progress"| p_team
   fit_analysis -->|"lap preview"| p_tests
   store -->|"live numbers"| whitepaper
   register -->|"assumptions + log"| whitepaper
@@ -164,7 +169,7 @@ flowchart LR
   classDef model fill:#13192b,stroke:#5b8def,color:#e8eaed
   class plan,fatigue,race,prediction,team model
   classDef logic fill:#251a14,stroke:#e58a4e,color:#e8eaed
-  class accuracy,analytics,levers,target,scenarios logic
+  class accuracy,analytics,levers,target,scenarios,progress logic
   classDef state fill:#1b1f24,stroke:#9aa1ab,color:#e8eaed
   class store,shell state
   classDef page fill:#14171b,stroke:#646b75,color:#e8eaed
@@ -212,9 +217,10 @@ flowchart LR
 | Improvement levers | Analysis | Logic | Plan changes such as 5% faster running or a smaller station time, shared by Target and Analytics. | `src/engine/levers.ts` |
 | Target solver | Analysis | Logic | Finds the pace, station and Roxzone times needed for a goal finish, solved through the full fatigue model. | `src/engine/target.ts` |
 | Scenarios | Analysis | Logic | Saved race plans compared side by side, segment by segment. | `src/engine/scenarios.ts` |
+| Progress replay | Analysis | Logic | Replays the prediction on each day a test or race was logged, using only the data known that day, plus the trend of each repeated test. | `src/engine/progress.ts` |
 | App state | App | App | Holds the workspace in memory, recomputes the prediction, race plan, team and snapshots when data changes, and autosaves. | `src/state/store.tsx` |
 | App shell & UI kit | App | App | Navigation, profile switcher, dark theme and shared inputs and charts used by every page. | `src/App.tsx`, `src/main.tsx`, `src/index.css`, `src/components/ui.tsx`, `src/components/chartTheme.ts` |
-| Overview | Pages | Page | Predicted finish and range, where the time goes, biggest gains and the next test to do. | `src/views/Overview.tsx` |
+| Overview | Pages | Page | Predicted finish and range, progress over time, where the time goes, biggest gains and the next test to do. | `src/views/Overview.tsx`, `src/components/ProgressPanel.tsx` |
 | Race plan | Pages | Page | Every segment editable, linked to tests by default, with venue Roxzone and fatigue controls. | `src/views/Calculator.tsx`, `src/components/RoxzonePanel.tsx` |
 | Prediction | Pages | Page | Optimistic, realistic and conservative times and how they were built. | `src/views/Prediction.tsx` |
 | Tests & uploads | Pages | Page | Log tests and races, upload watch files and erg CSVs. | `src/views/Testing.tsx`, `src/components/FitImportPanel.tsx` |
@@ -224,7 +230,7 @@ flowchart LR
 | Accuracy | Pages | Page | Saved predictions against real results. | `src/views/Accuracy.tsx` |
 | Benchmarks | Pages | Page | Reference times with their sources. | `src/views/Benchmarks.tsx` |
 | Settings & data | Pages | Page | Profile, export and import, and every model assumption. | `src/views/DataSettings.tsx` |
-| Team view | Pages | Page | D-Molition doubles prediction, work split and team accuracy. | `src/views/Team.tsx` |
+| Team view | Pages | Page | D-Molition doubles prediction, team progress over time, work split and team accuracy. | `src/views/Team.tsx` |
 | White paper | Docs & delivery | Docs | Plain-language explanation of every calculation, shown with the athlete's own live numbers. | `src/whitepaper/WhitePaper.tsx` |
 | Assumptions register | Docs & delivery | Docs | Every model setting with its source label, plus the dated change log that sets the model version. | `src/whitepaper/register.ts` |
 | Methodology & README | Docs & delivery | Docs | Developer write-up of the model and the working rules for anyone (or any agent) changing the code. | `docs/METHODOLOGY.md`, `README.md`, `CLAUDE.md` |

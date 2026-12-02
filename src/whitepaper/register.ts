@@ -48,6 +48,7 @@ export const OTHER_ASSUMPTIONS: { label: string; value: string; kind: Kind; text
   { label: 'Accuracy window', value: '6 months', kind: 'assumption', text: 'Predictions made up to 183 days before a race are compared with its result.' },
   { label: 'Short lap = rest', value: 'under 45 s, no distance', kind: 'assumption', text: 'In watch files, a quick lap press without distance (e.g. in the Roxzone) is treated as rest, not a station.' },
   { label: 'Stale test age', value: '120 days', kind: 'assumption', text: 'Tests older than this lower the data-confidence score.' },
+  { label: 'Progress replay', value: 'last 40 days, 120 simulations', kind: 'assumption', text: 'The progress line re-runs the prediction on each day you logged data, using only what existed then and today\'s model settings. Fewer simulated races per day keep it fast, so its range is a guide.' },
 ]
 
 export interface ChangelogEntry {

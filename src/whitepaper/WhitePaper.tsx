@@ -4,6 +4,7 @@ import { formatDuration, formatPace } from '../engine/time'
 import { STATION_IDS, STATION_META } from '../engine/standards'
 import { IMBALANCE_PENALTY } from '../engine/team'
 import { GENERIC_ROXZONE_M_PER_STATION } from '../engine/venues'
+import { PROGRESS_MAX_POINTS, PROGRESS_MONTE_CARLO_RUNS, progressDates } from '../engine/progress'
 import { CHANGELOG, OTHER_ASSUMPTIONS, PARAM_DOCS, type Kind } from './register'
 import type { FatigueModelParams } from '../engine/model'
 
@@ -64,6 +65,7 @@ export function WhitePaper() {
   const exMult = p.plan.controls.globalFatigue * p.plan.controls.runFatigue * p.plan.athlete.fatigueSensitivity * (p.plan.athlete.runTransitionFactor[ex.index] ?? 1)
   const sus = m.susceptibility.run
   const fb = ex.fatigueBefore
+  const days = progressDates(data.tests, data.races)
   const tested = STATION_IDS.filter((id) => p.stations[id].source !== 'manual').length
 
   return (
@@ -258,6 +260,12 @@ in range   = share of results between the optimistic and conservative times (sho
           <p>These are shown for the last prediction before each race, and separately for predictions made in race week, 2-4 weeks, 1-2 months and 2-6 months ahead, so you can see how early the prediction becomes reliable. Results are also split by model version, to check whether changes helped, and by segment when a race is logged with splits.</p>
           <p>A caveat: with two athletes and a few races a season, this measures how far off the model is and which way it leans. It cannot statistically prove accuracy; that needs many more races. All snapshots can be exported as CSV for a fuller study.</p>
           <You>{data.predictions.length} prediction(s) saved for {name}, {data.races.length} result(s) logged. Team: {workspace.teamSnapshots.length} prediction(s), {workspace.teamResults.length} result(s).</You>
+          <p><strong>Progress over time</strong> (Overview and team page): the snapshots above record what the app said on each day, but they only start when you start using it, and they change when the model changes. The progress line instead re-runs today's model for every day on which you logged a test or race, using only what you had logged by then, and that day as "today" for how old each test is <Tag kind="assumption" />:</p>
+          <F>{`finish on day D = full prediction from tests and races dated on or before D
+team on day D   = both partners replayed to day D, combined with the doubles model (section 12)
+test trend      = (latest result - first result) / first result, for tests logged twice or more`}</F>
+          <p>So a test added later never changes an earlier point, and the line moves only because your results moved. The last {PROGRESS_MAX_POINTS} days with data are shown, each with {PROGRESS_MONTE_CARLO_RUNS} simulated races instead of 300, so the shaded range is a guide. Tests are grouped as on the Tests page: the same kind and distance, or the same station.</p>
+          <You>{days.length >= 2 ? `${name}: ${days.length} days with data, from ${days[0]} to ${days[days.length - 1]}.` : `${name} has data on ${days.length} day(s); a second day starts the line.`}</You>
         </S>
 
         <S id="register" n={16}>

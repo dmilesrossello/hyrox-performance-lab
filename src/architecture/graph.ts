@@ -108,13 +108,14 @@ export const NODES: ArchNode[] = [
   { id: 'levers', label: 'Improvement levers', kind: 'logic', lane: 'analysis', row: 3, files: ['src/engine/levers.ts'], summary: 'Plan changes such as 5% faster running or a smaller station time, shared by Target and Analytics.' },
   { id: 'target', label: 'Target solver', kind: 'logic', lane: 'analysis', row: 4, files: ['src/engine/target.ts'], summary: 'Finds the pace, station and Roxzone times needed for a goal finish, solved through the full fatigue model.' },
   { id: 'scenarios', label: 'Scenarios', kind: 'logic', lane: 'analysis', row: 5, files: ['src/engine/scenarios.ts'], summary: 'Saved race plans compared side by side, segment by segment.' },
+  { id: 'progress', label: 'Progress replay', kind: 'logic', lane: 'analysis', row: 6, files: ['src/engine/progress.ts'], summary: 'Replays the prediction on each day a test or race was logged, using only the data known that day, plus the trend of each repeated test.' },
 
   // ---------------- App ----------------
   { id: 'store', label: 'App state', kind: 'state', lane: 'app', row: 2.5, files: ['src/state/store.tsx'], summary: 'Holds the workspace in memory, recomputes the prediction, race plan, team and snapshots when data changes, and autosaves.' },
   { id: 'shell', label: 'App shell & UI kit', kind: 'state', lane: 'app', row: 4.5, files: ['src/App.tsx', 'src/main.tsx', 'src/index.css', 'src/components/ui.tsx', 'src/components/chartTheme.ts'], summary: 'Navigation, profile switcher, dark theme and shared inputs and charts used by every page.' },
 
   // ---------------- Pages ----------------
-  { id: 'p-overview', label: 'Overview', kind: 'page', lane: 'pages', row: 0, files: ['src/views/Overview.tsx'], summary: 'Predicted finish and range, where the time goes, biggest gains and the next test to do.' },
+  { id: 'p-overview', label: 'Overview', kind: 'page', lane: 'pages', row: 0, files: ['src/views/Overview.tsx', 'src/components/ProgressPanel.tsx'], summary: 'Predicted finish and range, progress over time, where the time goes, biggest gains and the next test to do.' },
   { id: 'p-plan', label: 'Race plan', kind: 'page', lane: 'pages', row: 1, files: ['src/views/Calculator.tsx', 'src/components/RoxzonePanel.tsx'], summary: 'Every segment editable, linked to tests by default, with venue Roxzone and fatigue controls.' },
   { id: 'p-prediction', label: 'Prediction', kind: 'page', lane: 'pages', row: 2, files: ['src/views/Prediction.tsx'], summary: 'Optimistic, realistic and conservative times and how they were built.' },
   { id: 'p-tests', label: 'Tests & uploads', kind: 'page', lane: 'pages', row: 3, files: ['src/views/Testing.tsx', 'src/components/FitImportPanel.tsx'], summary: 'Log tests and races, upload watch files and erg CSVs.' },
@@ -124,7 +125,7 @@ export const NODES: ArchNode[] = [
   { id: 'p-accuracy', label: 'Accuracy', kind: 'page', lane: 'pages', row: 7, files: ['src/views/Accuracy.tsx'], summary: 'Saved predictions against real results.' },
   { id: 'p-benchmarks', label: 'Benchmarks', kind: 'page', lane: 'pages', row: 8, files: ['src/views/Benchmarks.tsx'], summary: 'Reference times with their sources.' },
   { id: 'p-settings', label: 'Settings & data', kind: 'page', lane: 'pages', row: 9, files: ['src/views/DataSettings.tsx'], summary: 'Profile, export and import, and every model assumption.' },
-  { id: 'p-team', label: 'Team view', kind: 'page', lane: 'pages', row: 10, files: ['src/views/Team.tsx'], summary: 'D-Molition doubles prediction, work split and team accuracy.' },
+  { id: 'p-team', label: 'Team view', kind: 'page', lane: 'pages', row: 10, files: ['src/views/Team.tsx'], summary: 'D-Molition doubles prediction, team progress over time, work split and team accuracy.' },
 
   // ---------------- Docs & delivery ----------------
   { id: 'whitepaper', label: 'White paper', kind: 'doc', lane: 'delivery', row: 0.5, files: ['src/whitepaper/WhitePaper.tsx'], summary: 'Plain-language explanation of every calculation, shown with the athlete\'s own live numbers.' },
@@ -184,6 +185,8 @@ export const EDGES: ArchEdge[] = [
   { from: 'levers', to: 'target', label: 'strategies' },
   { from: 'race', to: 'target', label: 'solve through model' },
   { from: 'race', to: 'scenarios', label: 'evaluate plans' },
+  { from: 'prediction', to: 'progress', label: 'replay per day' },
+  { from: 'team', to: 'progress', label: 'team replay' },
 
   // app -> pages
   { from: 'store', to: 'p-overview', label: 'live data', minor: true },
@@ -204,6 +207,8 @@ export const EDGES: ArchEdge[] = [
   { from: 'scenarios', to: 'p-scenarios', label: 'comparison' },
   { from: 'accuracy', to: 'p-accuracy', label: 'error by lead time' },
   { from: 'accuracy', to: 'p-team', label: 'team accuracy' },
+  { from: 'progress', to: 'p-overview', label: 'finish over time' },
+  { from: 'progress', to: 'p-team', label: 'team progress' },
   { from: 'fit-analysis', to: 'p-tests', label: 'lap preview' },
 
   // docs & delivery
