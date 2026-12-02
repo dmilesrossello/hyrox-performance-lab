@@ -81,7 +81,7 @@ flowchart LR
     direction TB
     whitepaper["White paper"]
     register["Assumptions register"]
-    methodology["Methodology & README"]
+    methodology["Methodology docs"]
     system_map["System map"]
     ci["CI checks"]
     pages_deploy["GitHub Pages"]
@@ -227,7 +227,7 @@ flowchart LR
 | Team view | Pages | Page | D-Molition doubles prediction, work split and team accuracy. | `src/views/Team.tsx` |
 | White paper | Docs & delivery | Docs | Plain-language explanation of every calculation, shown with the athlete's own live numbers. | `src/whitepaper/WhitePaper.tsx` |
 | Assumptions register | Docs & delivery | Docs | Every model setting with its source label, plus the dated change log that sets the model version. | `src/whitepaper/register.ts` |
-| Methodology & README | Docs & delivery | Docs | Developer write-up of the model and the working rules for anyone (or any agent) changing the code. | `docs/METHODOLOGY.md`, `README.md`, `CLAUDE.md` |
+| Methodology docs | Docs & delivery | Docs | Developer write-up of the model and the working rules for anyone (or any agent) changing the code. | `docs/METHODOLOGY.md`, `README.md`, `CLAUDE.md` |
 | System map | Docs & delivery | Docs | This diagram. Defined in code, drawn in the app and exported to Mermaid; tests keep it in step with the repository. | `src/architecture/graph.ts`, `src/architecture/mermaid.ts`, `src/views/Architecture.tsx`, `docs/ARCHITECTURE.md`, `scripts/architecture.ts` |
 | CI checks | Docs & delivery | Pipeline | On every push and pull request: white paper check, unit tests and a production build. | `.github/workflows/deploy.yml`, `scripts/check-whitepaper.sh` |
 | GitHub Pages | Docs & delivery | Pipeline | The live app, deployed from main after CI passes. | (outside the repo) |
