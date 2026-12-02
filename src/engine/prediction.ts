@@ -16,12 +16,17 @@
  *  5. Race calibration     - logged races / simulations adjust running, station and Roxzone levels and
  *                            the fatigue sensitivity, with recency weighting and shrinkage toward 1.
  *  6. Uncertainty          - Monte Carlo over input uncertainty (wider when data is missing or old).
+ *
+ * Heart rate from watch files (src/engine/heartRate.ts) feeds steps 1, 2 and 4: a fitness-trend
+ * correction of fresh pace, durability (late-run fatigue and endurance factor), heart-rate cost per
+ * segment and heart-rate recovery.
  */
 import { scaleRoxzone, type FatigueModelParams, type RacePlan } from './model'
 import { changeDivision, clonePlan } from './plan'
 import { evaluateRace, isolatedTransitionSlowdownPct, scaledStationBase, type RaceResult } from './race'
 import type { RaceRecord, TestRecord } from './records'
 import { mulberry32, normal, percentile } from './random'
+import { analyseHeartRate, type HeartRateAnalysis } from './heartRate'
 import { STATION_IDS, STATION_META, type DivisionStandard, type StationId } from './standards'
 import { clamp, formatDuration as formatSec } from './time'
 
@@ -107,6 +112,8 @@ export interface PredictionResult {
   simulation: SimulationDerivation | null
   calibration: CalibrationResult
   dataQuality: DataQuality
+  /** What heart rate from watch files changed, and by how many seconds. */
+  heartRate: HeartRateAnalysis
 }
 
 const dayMs = 86_400_000
@@ -166,7 +173,7 @@ export function buildPlanFromTests(
   basePlan: RacePlan,
   tests: TestRecord[],
   asOf: string,
-): Pick<PredictionResult, 'plan' | 'running' | 'stations' | 'hybrid' | 'simulation'> {
+): Pick<PredictionResult, 'plan' | 'running' | 'stations' | 'hybrid' | 'simulation' | 'heartRate'> {
   const plan = clonePlan(basePlan)
   const model = plan.model
   // reset per-segment manual modifiers: the prediction is a clean baseline
@@ -235,6 +242,12 @@ export function buildPlanFromTests(
     const w = estimates.reduce((a, e) => a + e.weight, 0)
     freshPaceSec = estimates.reduce((a, e) => a + e.paceSec * e.weight, 0) / w
   }
+
+  // Heart rate: a fitness-trend correction when the running tests are older than recent steady runs.
+  const paceDates = [...byDist.values()].map((t) => t.date).concat(intervals ? [intervals.date] : [], sim ? [sim.date] : [])
+  const runTestDate = estimates.length && paceDates.length ? paceDates.sort().reverse()[0] : null
+  const heartRate = analyseHeartRate(tests, asOf, runTestDate)
+  if (heartRate.trend) freshPaceSec *= heartRate.trend.factor
   plan.runs.forEach((r) => (r.basePaceSec = freshPaceSec))
 
   // ---- 2. Endurance factor ----
@@ -242,16 +255,23 @@ export function buildPlanFromTests(
   if (riegelFitted) endParts.push(clamp((riegelExponent - 1) / (model.defaultRiegelExponent - 1), 0.6, 1.6))
   // Assumption: ~3% fade from first to last pair of 8 x 1 km reps is "typical"; each extra 1% adds 10%.
   if (intervalDecayPct != null) endParts.push(clamp(1 + (intervalDecayPct - 3) / 10, 0.7, 1.5))
-  // Watch files: aerobic decoupling (Pa:HR). Assumption: 5% is typical for a long steady effort;
-  // each extra 1% adds 4% to how fast systemic fatigue builds (and vice versa), within 0.8-1.3.
-  const fitTest = latest(tests.filter((t) => t.fit && (t.fit.decouplingPct != null || t.fit.cardiacDriftPct != null)))
-  let decouplingPct: number | null = null
-  if (fitTest?.fit) {
-    decouplingPct = fitTest.fit.decouplingPct ?? fitTest.fit.cardiacDriftPct
-    if (decouplingPct != null) endParts.push(clamp(1 + (decouplingPct - 5) / 25, 0.8, 1.3))
-  }
+  heartRate.enduranceWithoutHr = endParts.length ? geoMean(endParts) : 1
+  // Watch files: aerobic decoupling (pooled over the latest files, see heartRate.ts).
+  const decouplingPct = heartRate.durability?.decouplingPct ?? null
+  if (heartRate.durability) endParts.push(heartRate.durability.enduranceFactor)
   const enduranceFactor = endParts.length ? geoMean(endParts) : 1
   plan.athlete.enduranceFactor = enduranceFactor
+  // Heart-rate cost per segment, recovery and late-run durability.
+  const cost = Object.fromEntries(Object.entries(heartRate.cost).map(([k, v]) => [k, v!.factor]))
+  plan.athlete.systemicLoadFactor = Object.keys(cost).length ? cost : undefined
+  plan.athlete.hrRecovery = heartRate.recovery?.factor
+  if (heartRate.durability) {
+    // Direct evidence of run fatigue (hybrid runs, benchmark runs) outweighs a heart-rate proxy.
+    const direct =
+      tests.filter((t) => t.category === 'hybrid_run' && t.afterStationId && t.resultSec > 0).length +
+      (sim ? Math.max(0, Math.floor(sim.splitsSec.length / 2) - 1) : 0)
+    plan.athlete.runDurability = Math.pow(heartRate.durability.factor, 2 / (Math.min(direct, 8) + 2))
+  } else plan.athlete.runDurability = undefined
 
   // ---- 3. Stations ----
   const stations = {} as Record<StationId, StationDerivation>
@@ -337,6 +357,7 @@ export function buildPlanFromTests(
     stations,
     hybrid,
     simulation,
+    heartRate,
   }
 }
 
@@ -414,7 +435,7 @@ export function calibrateWithRaces(plan: RacePlan, races: RaceRecord[], asOf: st
   return { plan: next, calibration: { n, runFactor, stationFactor, roxzoneFactor, fatigueFactor, applied: true, notes } }
 }
 
-export function assessDataQuality(tests: TestRecord[], races: RaceRecord[], asOf: string, derived: Pick<PredictionResult, 'running' | 'stations' | 'hybrid' | 'simulation'>): DataQuality {
+export function assessDataQuality(tests: TestRecord[], races: RaceRecord[], asOf: string, derived: Pick<PredictionResult, 'running' | 'stations' | 'hybrid' | 'simulation'> & { heartRate?: HeartRateAnalysis }): DataQuality {
   const notes: string[] = []
   let score = 0
   const runTT = tests.filter((t) => t.category === 'run_tt' && t.condition === 'fresh')
@@ -431,6 +452,8 @@ export function assessDataQuality(tests: TestRecord[], races: RaceRecord[], asOf
   if (untested.length) notes.push(`Untested stations: ${untested.map((id) => STATION_META[id].name).join(', ')}.`)
   score += Math.min(15, derived.hybrid.length * 3 + (derived.simulation ? 4 + derived.simulation.runs.length * 2 : 0))
   if (!derived.hybrid.length && !derived.simulation) notes.push('No hybrid data: fatigue uses model defaults. Do the 5-stage benchmark workout or a 1 km run straight after a station.')
+  if (derived.heartRate && (derived.heartRate.durability || Object.keys(derived.heartRate.cost).length)) score += 5
+  else notes.push('Upload watch files with heart rate (a steady 30+ minute run and a hybrid session) so your durability and station heart rate shape the prediction.')
   if (races.length) score += Math.min(15, races.length * 8)
   else notes.push('Log a HYROX race or full simulation to calibrate the model.')
   const allDates = [...tests.map((t) => t.date)]
@@ -458,6 +481,7 @@ export function predict(
     : { plan: derived.plan, calibration: { n: 0, runFactor: 1, stationFactor: 1, roxzoneFactor: 1, fatigueFactor: 1, applied: false, notes: ['Calibration switched off.'] } }
   const plan = calibrated
   const realistic = evaluateRace(plan)
+  const heartRate = heartRateEffects(plan, derived.heartRate, realistic.totals.totalSec)
 
   // ---- Monte Carlo ----
   const rng = mulberry32(options.seed)
@@ -502,6 +526,31 @@ export function predict(
     simulation: derived.simulation,
     calibration,
     dataQuality: assessDataQuality(tests, races, options.asOf, derived),
+    heartRate,
   }
+}
+
+/** Seconds each heart-rate signal adds to (or saves from) the realistic finish, by switching it off. */
+export function heartRateEffects(plan: RacePlan, hr: HeartRateAnalysis, totalSec: number): HeartRateAnalysis {
+  const without = (f: (p: RacePlan) => void) => {
+    const p = clonePlan(plan)
+    f(p)
+    return totalSec - evaluateRace(p).totals.totalSec
+  }
+  const noDurability = (p: RacePlan) => {
+    p.athlete.runDurability = undefined
+    if (hr.durability) p.athlete.enduranceFactor = hr.enduranceWithoutHr
+  }
+  const noCost = (p: RacePlan) => (p.athlete.systemicLoadFactor = undefined)
+  const noRecovery = (p: RacePlan) => (p.athlete.hrRecovery = undefined)
+  const noTrend = (p: RacePlan) => hr.trend && p.runs.forEach((r) => (r.basePaceSec /= hr.trend!.factor))
+  const effectSec = {
+    durability: without(noDurability),
+    cost: without(noCost),
+    recovery: without(noRecovery),
+    trend: without(noTrend),
+    total: without((p) => [noDurability, noCost, noRecovery, noTrend].forEach((f) => f(p))),
+  }
+  return { ...hr, effectSec }
 }
 

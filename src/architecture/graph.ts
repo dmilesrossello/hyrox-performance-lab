@@ -82,7 +82,7 @@ export const NODES: ArchNode[] = [
   // ---------------- Ingest ----------------
   { id: 'records', label: 'Record types', kind: 'transform', lane: 'ingest', row: 1, files: ['src/engine/records.ts'], summary: 'The shape of a test, race, profile and prediction snapshot. Everything that enters the app is converted into these.' },
   { id: 'fit-decoder', label: 'FIT decoder', kind: 'transform', lane: 'ingest', row: 3, files: ['src/engine/fit.ts'], summary: 'Reads session, lap and 1 Hz record messages from a .fit file, entirely in the browser.' },
-  { id: 'fit-analysis', label: 'Watch file analysis', kind: 'transform', lane: 'ingest', row: 4, files: ['src/engine/fitAnalysis.ts'], summary: 'Labels laps (run or station), measures aerobic decoupling, cardiac drift, run fade and run-after-station slowdown, and turns the file into tests.' },
+  { id: 'fit-analysis', label: 'Watch file analysis', kind: 'transform', lane: 'ingest', row: 4, files: ['src/engine/fitAnalysis.ts'], summary: 'Labels laps (run or station), measures aerobic decoupling, cardiac drift, run fade, run-after-station slowdown, steady heart rate, efficiency, heart-rate recovery and station heart rate, and turns the file into tests.' },
   { id: 'erg-import', label: 'Erg import', kind: 'transform', lane: 'ingest', row: 5, files: ['src/engine/ergImport.ts'], summary: 'Detects CSV columns and turns SkiErg and Row pieces into station tests, with a preview before saving.' },
   { id: 'pyrox', label: 'Benchmark builder', kind: 'transform', lane: 'ingest', row: 7, files: ['scripts/pyrox_benchmarks.py'], summary: 'Offline Python script that builds an importable benchmark JSON from the open pyrox results dataset.' },
 
@@ -99,7 +99,8 @@ export const NODES: ArchNode[] = [
   { id: 'plan', label: 'Race plan', kind: 'model', lane: 'model', row: 5.5, files: ['src/engine/plan.ts'], summary: 'Builds a race plan: base run pace, station times, Roxzone, loads and pacing for one division.' },
   { id: 'fatigue', label: 'Fatigue model', kind: 'model', lane: 'model', row: 4.5, files: ['src/engine/model.ts'], summary: 'Three fatigue stores (legs, grip, systemic). Each segment adds load, part of it is kept between segments, and each segment slows by how sensitive it is to the current state. Defaults are model assumptions.' },
   { id: 'race', label: 'Race simulator', kind: 'model', lane: 'model', row: 3, files: ['src/engine/race.ts', 'src/engine/time.ts'], summary: 'Runs a plan through the race in order: 16 segment times plus Roxzone, with fatigue applied.' },
-  { id: 'prediction', label: 'Prediction engine', kind: 'model', lane: 'model', row: 1.5, files: ['src/engine/prediction.ts', 'src/engine/random.ts', 'src/engine/index.ts'], summary: 'Turns tests and races into a calibrated plan: Riegel running fit, endurance factor (including heart-rate decoupling), station scaling, personal fatigue from hybrid runs, race calibration, then a seeded Monte Carlo for the range.' },
+  { id: 'prediction', label: 'Prediction engine', kind: 'model', lane: 'model', row: 1.5, files: ['src/engine/prediction.ts', 'src/engine/random.ts', 'src/engine/index.ts'], summary: 'Turns tests and races into a calibrated plan: Riegel running fit, endurance factor, heart-rate factors, station scaling, personal fatigue from hybrid runs, race calibration, then a seeded Monte Carlo for the range.' },
+  { id: 'heart-rate', label: 'Heart-rate model', kind: 'model', lane: 'model', row: 6.5, files: ['src/engine/heartRate.ts'], summary: 'Turns watch-file heart rate into four bounded factors: durability (decoupling) slows late runs, station and run heart rate weight whole-body load (TRIMP), heart-rate recovery sets fatigue clearance, and speed per heartbeat updates an old running test.' },
   { id: 'team', label: 'Doubles team', kind: 'model', lane: 'model', row: 0, files: ['src/engine/team.ts'], summary: 'Combines two athletes: runs at the slower partner\'s pace, station work split by who is faster, doubles station factor.' },
 
   // ---------------- Analysis ----------------
@@ -152,6 +153,8 @@ export const EDGES: ArchEdge[] = [
   // ingest -> data
   { from: 'fit-decoder', to: 'fit-analysis', label: 'laps, HR, speed' },
   { from: 'fit-analysis', to: 'records', label: 'tests + HR metrics' },
+  { from: 'records', to: 'heart-rate', label: 'HR metrics' },
+  { from: 'heart-rate', to: 'prediction', label: 'HR factors' },
   { from: 'erg-import', to: 'records', label: 'station tests' },
   { from: 'records', to: 'workspace', label: 'tests, races' },
   { from: 'pyrox', to: 'benchmarks', label: 'benchmark JSON' },

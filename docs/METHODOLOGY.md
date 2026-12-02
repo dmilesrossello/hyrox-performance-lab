@@ -32,7 +32,7 @@ Other pace estimates are blended in (weighted mean):
 
 The fitted Riegel exponent relative to 1.06 and the fade across interval reps (assumption: 3% fade is
 typical, each extra 1% adds 10%) set an **endurance factor** that scales how fast systemic fatigue
-accumulates.
+accumulates. Watch-file decoupling adds a third term (section 11, heart-rate model).
 
 ## 4. Station base times
 
@@ -121,15 +121,46 @@ Saving converts run reps with recoveries between them (a rest lap, or a jog lap 
 slow pattern) to an interval test, or, in a session with stations, each run after a station to a
 hybrid-run test. Laps 20% or more slower than the median of the faster half of run laps count as easy
 (warm-up, cool-down, jog recovery) and are left out of the reps (assumption). A continuous run, even
-one split into 1 km auto-laps, is not an interval test: only its durability metrics are saved. Decoupling (or drift) feeds the endurance factor: assumption 5% is typical,
-each 1% above adds 4% to how fast systemic fatigue builds, clamped to 0.8-1.3.
+one split into 1 km auto-laps, is not an interval test: only its heart-rate data is saved (as a
+custom "Watch: durability" record, `watchOnlyRecord`). Each file also stores its highest HR, the
+average HR, minutes and half-to-half speed change of the steady data, efficiency (m/min per beat, continuous
+runs only), heart-rate recovery (drop in the first 60 s of a rest or jog lap of 60 s+ after an effort of at
+least 85% of max) and, in sessions with stations, average HR per station and per run.
+
+### Heart-rate model (`src/engine/heartRate.ts`, v1.6)
+
+HRmax = highest HR in files and tests of the last 365 days (as in Smyth et al. 2022). Resting HR
+assumed 60 bpm. Files older than 120 days are ignored; recency half-life 60 days. All slopes and limits
+are assumptions unless marked.
+
+1. **Durability.** Decoupling (or drift) of the latest three files, weighted: full weight for a steady
+   effort (60-88% HRmax, 30+ min, halves within 5% in speed); x0.6 for drift only; x0.5 outside the HR
+   band; x(min/30, 0.4-1) when short; unsteady files are dropped when a steady one exists, else x0.3; clamped to -5..25% per file. Then
+   `D = clamp(1 + (d - 5) / 40, 0.85, 1.4)`, shrunk `D^(n/(n+1))`, and further `D^(2/(k+2))` with k
+   measured runs after stations (hybrid runs + benchmark runs). Run i (0-based) fatigue x `D^(i/3.5)`.
+   Endurance factor term `clamp(1 + (d - 5) / 15, 0.8, 1.5)` (replaces the v1.0 term `/25, 0.8-1.3`).
+   Basis: Smyth et al. 2022 (decoupling onset marks pace loss; adding it cut marathon prediction error
+   from 6.45% to 5.85%). Effect: 0% vs 20% decoupling about 2:10 on a 67 min doubles race and 3:40 on an 81 min singles race (was 41-55 s).
+2. **HR cost per segment.** Average HR per station, and per run after run 1, from benchmark workouts and
+   sessions with stations. Reserve x = (HR - 60) / (HRmax - 60). Systemic load of that segment x
+   `clamp(e^(1.92 (x - 0.887)), 0.85, 1.25)`, shrunk `^(n/(n+1))`. 1.92 is Banister's TRIMP weighting;
+   0.887 is the reserve of Brandt et al. 2025's median HYROX HR (171 of 185 bpm) with a 60 bpm rest.
+   Applied via `athlete.systemicLoadFactor` in `race.ts` (also in `isolatedTransitionSlowdownPct`).
+3. **HR recovery.** Effort-weighted mean drop; `clamp(1 + (bpm - 30) / 50, 0.8, 1.2)`, shrunk by
+   effort count, multiplies recovery capacity via `athlete.hrRecovery` (Buchheit 2014; Daanen et al. 2012).
+4. **Fitness trend.** Efficiency of steady runs (60-88% HRmax) within 28 days of the prediction date vs
+   within 21 days of the newest running test, when the test is 14+ days older: fresh pace x
+   `1 - clamp(0.5 x change, -3%, +3%)`.
+
+`predict()` reports `heartRate.effectSec`: the seconds each signal changes the realistic finish,
+found by switching it off. The calculator inherits the factors through `linkPlanToPrediction`.
 
 ### Watch files as benchmark workouts
 
 Laps in the order run, SkiErg, run, sled push... (from the start, short distance-less laps under 45 s
 treated as rest) are saved as one benchmark workout: run laps scaled to the race run distance, station
 laps as station times, with average heart rate per station and run stored in `fit.stationHr` /
-`fit.runHr` (recorded, not yet used in formulas).
+`fit.runHr` (used by the heart-rate cost factor, see above).
 
 ## 12. Doubles team
 
@@ -171,3 +202,7 @@ results, and show latest vs first result in %. Shown on Overview and on the team
 - Kracey, HYROX Roxzone (HyroxDataLab Utrecht analysis): https://kracey.com/blog/hyrox-roxzone
 - anabelavila.com Spanish HYROX event pages: https://anabelavila.com/en/hyrox/valencia/ and https://anabelavila.com/en/hyrox/madrid
 - Riegel PS. Athletic records and human endurance. American Scientist 1981;69:285-290.
+- Smyth B, Maunder E, Meyler S, Hunter B, Muniz-Pumares D. Decoupling of internal and external workload during a marathon: an analysis of durability in 82,303 recreational runners. Sports Med 2022. https://link.springer.com/article/10.1007/s40279-022-01680-5
+- Banister EW. Modeling elite athletic performance. In: MacDougall JD, Wenger HA, Green HJ (eds). Physiological Testing of the High-Performance Athlete. Human Kinetics, 1991 (TRIMP).
+- Buchheit M. Monitoring training status with HR measures: do all roads lead to Rome? Front Physiol 2014;5:73.
+- Daanen HAM, Lamberts RP, Kallen VL, Jin A, Van Meeteren NLU. A systematic review on heart-rate recovery to monitor changes in training status in athletes. Int J Sports Physiol Perform 2012;7(3):251-260.

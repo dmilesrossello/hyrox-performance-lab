@@ -3,7 +3,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { useStore } from '../state/store'
 import { Card, Stat } from './ui'
 import { parseFit, type FitActivity } from '../engine/fit'
-import { analyseFit, fitToTests, guessRoles, type LapRole } from '../engine/fitAnalysis'
+import { analyseFit, fitToTests, guessRoles, watchOnlyRecord, type LapRole } from '../engine/fitAnalysis'
 import { STATION_IDS, STATION_META } from '../engine/standards'
 import { formatDuration, formatPace } from '../engine/time'
 import { C, axisProps, tooltipStyle } from './chartTheme'
@@ -107,10 +107,10 @@ export function FitImportPanel({ onDone, track }: { onDone: () => void; track: (
           <div className="row gap wrap">
             <button
               className="btn primary"
-              disabled={!tests.length && analysis.decouplingPct == null}
+              disabled={!tests.length && analysis.decouplingPct == null && analysis.hrRecoveryBpm == null}
               onClick={() => {
                 track(`Watch file ${fileName}`)
-                const toSave = tests.length ? tests : fitToTestsFallback(act, analysis.decouplingPct, analysis.cardiacDriftPct, fileName)
+                const toSave = tests.length ? tests : [watchOnlyRecord(act, analysis, fileName)]
                 update((d) => d.tests.push(...toSave))
                 setAct(null)
                 onDone()
@@ -122,37 +122,11 @@ export function FitImportPanel({ onDone, track }: { onDone: () => void; track: (
               {tests.length
                 ? tests.map((t) => (t.category === 'stage_sim' ? `${t.reps}-stage benchmark workout (stations in race order, with heart rate per stage)` : t.category === 'intervals' ? `${t.splitsSec.length} x run laps` : `run after ${STATION_META[t.afterStationId!].short}`)).join(' · ')
                 : 'Durability metrics only (no usable run laps).'}
-              . Decoupling and drift feed your endurance factor.
+              . Heart rate (decoupling, station HR, recovery) feeds your prediction.
             </span>
           </div>
         </>
       )}
     </Card>
   )
-}
-
-/** A steady run without laps: keep only the durability metrics as a custom record. */
-function fitToTestsFallback(act: FitActivity, decouplingPct: number | null, cardiacDriftPct: number | null, fileName: string) {
-  const date = (act.startTime ?? new Date()).toISOString().slice(0, 10)
-  return [
-    {
-      id: `test_${Date.now().toString(36)}`,
-      date,
-      category: 'custom' as const,
-      distanceM: act.totalDistanceM,
-      reps: null,
-      stationId: null,
-      afterStationId: null,
-      resultSec: Math.round(act.totalElapsedSec ?? 0),
-      splitsSec: [],
-      loadKg: null,
-      restSec: null,
-      condition: 'fresh' as const,
-      avgHr: act.avgHr,
-      maxHr: act.maxHr,
-      customName: 'Watch: durability',
-      notes: `From watch file ${fileName}`,
-      fit: { fileName, decouplingPct, cardiacDriftPct, fadePct: null },
-    },
-  ]
 }
