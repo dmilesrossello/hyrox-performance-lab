@@ -114,7 +114,7 @@ export const NODES: ArchNode[] = [
   { id: 'shell', label: 'App shell & UI kit', kind: 'state', lane: 'app', row: 4.5, files: ['src/App.tsx', 'src/main.tsx', 'src/index.css', 'src/components/ui.tsx', 'src/components/chartTheme.ts'], summary: 'Navigation, profile switcher, dark theme and shared inputs and charts used by every page.' },
 
   // ---------------- Pages ----------------
-  { id: 'p-overview', label: 'Overview', kind: 'page', lane: 'pages', row: 0, files: ['src/views/Overview.tsx'], summary: 'Predicted finish and range, where the time goes, biggest gains and the next test to do.' },
+  { id: 'p-overview', label: 'Overview', kind: 'page', lane: 'pages', row: 0, files: ['src/views/Overview.tsx', 'src/components/FirstRunGuide.tsx', 'src/components/firstRun.ts'], summary: 'Predicted finish and range, where the time goes, biggest gains and the next test to do. A new profile gets a three-step getting-started guide and a clear notice while the prediction still uses example data.' },
   { id: 'p-plan', label: 'Race plan', kind: 'page', lane: 'pages', row: 1, files: ['src/views/Calculator.tsx', 'src/components/RoxzonePanel.tsx'], summary: 'Every segment editable, linked to tests by default, with venue Roxzone and fatigue controls.' },
   { id: 'p-prediction', label: 'Prediction', kind: 'page', lane: 'pages', row: 2, files: ['src/views/Prediction.tsx'], summary: 'Optimistic, realistic and conservative times and how they were built.' },
   { id: 'p-tests', label: 'Tests & uploads', kind: 'page', lane: 'pages', row: 3, files: ['src/views/Testing.tsx', 'src/components/FitImportPanel.tsx'], summary: 'Log tests and races, upload watch files and erg CSVs.' },
