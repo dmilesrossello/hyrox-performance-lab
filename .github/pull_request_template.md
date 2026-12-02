@@ -2,6 +2,10 @@
 
 <!-- One sentence: what this PR does and why. -->
 
+## Issue and platform
+
+<!-- Closes #N. Which platform wrote this: Claude / Codex / Jules / Copilot / other. -->
+
 ## Lane
 
 <!-- Engine / Storage / State / Views / Shared UI / App shell / Infra / Docs (see AGENTS.md) -->

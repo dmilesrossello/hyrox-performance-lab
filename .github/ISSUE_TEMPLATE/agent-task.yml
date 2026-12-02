@@ -1,0 +1,47 @@
+name: Agent task
+description: One task for one agent (Claude, Codex, Jules, Copilot). One issue becomes one branch and one PR.
+title: "[task] "
+labels: ["status:ready"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Any agent platform can pick this up. The rules are in `AGENTS.md`. Keep it to one sentence of work
+        and one lane; split bigger work into several issues.
+  - type: textarea
+    id: task
+    attributes:
+      label: Task
+      description: What should change, and why, in plain words.
+    validations:
+      required: true
+  - type: dropdown
+    id: lane
+    attributes:
+      label: Lane
+      description: Add the matching lane label too (for example lane:views).
+      options: [Engine, Storage, State, Views, Shared UI, App shell, Infra, Docs]
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      description: Who should pick it up. Engine and Storage stay with Claude. Add the matching agent label.
+      options: [Any, Claude, Codex, Jules, Copilot]
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Checks a reviewer or CI can verify. Tests to add, what the screen shows, which numbers change.
+      placeholder: |
+        - [ ] ...
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context and files
+      description: Files likely involved, related issues or PRs, data sources (never invented numbers).
