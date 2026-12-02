@@ -344,6 +344,12 @@ details.more > summary { cursor: pointer; color: var(--text-2); font-size: 13px;
 .arch-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-2); }
 .arch-stage { position: relative; }
 .arch-canvas { overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); max-height: 76vh; cursor: grab; touch-action: pan-x pan-y; }
+.arch-canvas svg { margin: 0 auto; }
+.arch-zoom { display: inline-flex; align-items: center; gap: 4px; }
+.arch-zoom .mono { min-width: 38px; text-align: center; }
+.arch-card.full { position: fixed; inset: 0; z-index: 100; border-radius: 0; border: 0; padding: 14px; }
+.arch-card.full .arch-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.arch-card.full .arch-canvas { flex: 1; max-height: none; }
 .arch-canvas:active { cursor: grabbing; }
 .arch-canvas svg { display: block; user-select: none; }
 .arch-lane { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; fill: var(--text-2); font-family: var(--font); }

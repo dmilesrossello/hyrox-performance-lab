@@ -9,7 +9,7 @@ const ROW_H = 68
 const TOP = 64
 const PAD_X = 18
 const ROWS = Math.max(...NODES.map((n) => n.row)) + 1
-const WIDTH = LANES.length * LANE_W
+const WIDTH = LANES.length * LANE_W + 56 // room for same-lane loops on the right
 const HEIGHT = TOP + ROWS * ROW_H + 16
 
 const KIND_COLOR: Record<NodeKind, string> = {
@@ -130,19 +130,77 @@ export function Architecture() {
   const [deep, setDeep] = useState(false)
   const [labels, setLabels] = useState(false)
   const [zoom, setZoom] = useState<number | null>(null)
-  const [fit, setFit] = useState(1)
+  const [fit, setFit] = useState(0.5)
+  const [full, setFull] = useState(false)
   const wrap = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; y: number; sl: number; st: number; moved: boolean } | null>(null)
 
+  // "Fit" shows the whole map: as large as the box allows in both width and height.
   useEffect(() => {
     const el = wrap.current
     if (!el) return
-    // Fit the width, but never shrink text below a readable size: scroll or drag to pan instead.
-    const ro = new ResizeObserver(() => setFit(Math.max(0.8, Math.min(1.2, (el.clientWidth - 2) / WIDTH))))
+    const measure = () => {
+      const h = full ? el.clientHeight : window.innerHeight * 0.76
+      setFit(Math.max(0.1, Math.min(1.2, (el.clientWidth - 2) / WIDTH, (h - 2) / HEIGHT)))
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
     ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
+    window.addEventListener('resize', measure)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [full])
   const scale = zoom ?? fit
+  const scaleRef = useRef(scale)
+
+  /** Zoom keeping the point under (cx, cy) (canvas coordinates; default: centre) where it was. */
+  const zoomTo = (next: number, cx?: number, cy?: number) => {
+    const el = wrap.current
+    const prev = scaleRef.current
+    const z = Math.max(0.1, Math.min(2.5, next))
+    if (!el) return setZoom(z)
+    const ax = cx ?? el.clientWidth / 2
+    const ay = cy ?? el.clientHeight / 2
+    const ux = (el.scrollLeft + ax) / prev
+    const uy = (el.scrollTop + ay) / prev
+    setZoom(z)
+    requestAnimationFrame(() => {
+      el.scrollLeft = ux * z - ax
+      el.scrollTop = uy * z - ay
+    })
+  }
+  const zoomRef = useRef(zoomTo)
+  useEffect(() => {
+    scaleRef.current = scale
+    zoomRef.current = zoomTo
+  })
+
+  // Ctrl/Cmd + scroll (and trackpad pinch, which browsers report the same way) zooms at the pointer.
+  useEffect(() => {
+    const el = wrap.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return
+      e.preventDefault()
+      const r = el.getBoundingClientRect()
+      zoomRef.current(scaleRef.current * Math.exp(-e.deltaY * 0.0025), e.clientX - r.left, e.clientY - r.top)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [])
+
+  useEffect(() => {
+    if (!full) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFull(false) }
+    window.addEventListener('keydown', onKey)
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = ''
+    }
+  }, [full])
 
   const focus = hover ?? selected
   const lit = useMemo(() => (focus ? lineage(focus, deep && !hover) : null), [focus, deep, hover])
@@ -157,7 +215,7 @@ export function Architecture() {
 
   return (
     <div className="arch">
-      <div className="card arch-card">
+      <div className={`card arch-card ${full ? 'full' : ''}`}>
         <div className="arch-toolbar">
           <div className="arch-legend">
             {(Object.keys(KIND_LABEL) as NodeKind[]).map((k) => (
@@ -169,9 +227,13 @@ export function Architecture() {
           <div className="card-actions">
             <button className={`btn xs ${deep ? 'on' : 'ghost'}`} onClick={() => setDeep(!deep)} title="Highlight everything upstream and downstream of the selected box">Full lineage</button>
             <button className={`btn xs ${labels ? 'on' : 'ghost'}`} onClick={() => setLabels(!labels)}>All labels</button>
-            <button className="btn xs ghost" onClick={() => setZoom(Math.max(0.4, scale - 0.15))} aria-label="Zoom out">−</button>
-            <button className="btn xs ghost" onClick={() => setZoom(null)}>Fit</button>
-            <button className="btn xs ghost" onClick={() => setZoom(Math.min(2, scale + 0.15))} aria-label="Zoom in">+</button>
+            <span className="arch-zoom">
+              <button className="btn xs ghost" onClick={() => zoomTo(scale / 1.25)} aria-label="Zoom out">−</button>
+              <span className="mono small muted" aria-live="polite">{Math.round(scale * 100)}%</span>
+              <button className="btn xs ghost" onClick={() => zoomTo(scale * 1.25)} aria-label="Zoom in">+</button>
+            </span>
+            <button className={`btn xs ${zoom == null ? 'on' : 'ghost'}`} onClick={() => setZoom(null)} title="Show the whole map">Fit</button>
+            <button className="btn xs ghost" onClick={() => { setFull(!full); setZoom(null) }}>{full ? 'Exit full screen' : 'Full screen'}</button>
           </div>
         </div>
 
@@ -290,7 +352,7 @@ export function Architecture() {
         )}
         </div>
         <p className="muted small" style={{ margin: 0 }}>
-          Read left to right: what you bring in is parsed, saved in your browser, run through the race and fatigue model, analysed and shown on the pages, while the white paper and checks keep every change explained before it ships. {NODES.length} components, {EDGES.length} connections, {NODES.filter((n) => n.status === 'planned').length} planned. Hover a box for its connections, click it for files, drag to pan. Edit it in <code>src/architecture/graph.ts</code>; it is also exported to <a href={`${REPO_URL}/blob/main/docs/ARCHITECTURE.md`} target="_blank" rel="noreferrer">docs/ARCHITECTURE.md</a>.
+          Read left to right: what you bring in is parsed, saved in your browser, run through the race and fatigue model, analysed and shown on the pages, while the white paper and checks keep every change explained before it ships. {NODES.length} components, {EDGES.length} connections, {NODES.filter((n) => n.status === 'planned').length} planned. Hover a box for its connections, click it for files. Drag to pan; zoom with the buttons or Ctrl/⌘ + scroll. Edit it in <code>src/architecture/graph.ts</code>; it is also exported to <a href={`${REPO_URL}/blob/main/docs/ARCHITECTURE.md`} target="_blank" rel="noreferrer">docs/ARCHITECTURE.md</a>.
         </p>
       </div>
     </div>
