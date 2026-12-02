@@ -3,7 +3,7 @@
  * build FAILS if a model setting is added without being documented here.
  *
  * RULE: any change to src/engine (formulas, defaults, new inputs) must update the white paper
- * (src/whitepaper/) in the same commit and add a CHANGELOG entry below. CI enforces this.
+ * (src/whitepaper/) in the same commit and add a CHANGELOG file in ./changelog/. CI enforces this.
  */
 import type { FatigueModelParams } from '../engine/model'
 
@@ -56,25 +56,24 @@ export interface ChangelogEntry {
   changes: string[]
 }
 
-/** Newest first. Add an entry whenever the engine changes. */
-export const CHANGELOG: ChangelogEntry[] = [
-  {
-    date: '2026-12-01',
-    version: '1.3',
-    changes: [
-      'Watch files from a run / station session in race order are saved as a benchmark workout, with heart rate per stage (section 8).',
-      'Automatic prediction snapshots and the Accuracy page (section 15).',
-    ],
-  },
-  {
-    date: '2026-12-01',
-    version: '1.2',
-    changes: [
-      'White paper added.',
-      'Profiles and doubles team prediction (section 12).',
-      'Watch files: aerobic decoupling and cardiac drift feed the endurance factor (sections 4 and 8).',
-    ],
-  },
-  { date: '2026-12-01', version: '1.1', changes: ['Race plan follows your tests by default.', 'Roxzone by venue in metres (section 11).', 'Multi-stage benchmark workout (section 7).'] },
-  { date: '2026-12-01', version: '1.0', changes: ['First release: race model, fatigue model, prediction, scenarios, target, benchmarks.'] },
-]
+/**
+ * One JSON file per change in ./changelog/ (named YYYY-MM-DD-vX.Y-short-slug.json), so parallel
+ * branches each add their own file and never conflict on a shared list. Sorted newest first here.
+ * Add a file whenever the engine changes; the version must be new (a test checks uniqueness).
+ */
+const files = import.meta.glob<ChangelogEntry>('./changelog/*.json', { eager: true, import: 'default' })
+
+function compareVersions(a: string, b: string): number {
+  const pa = a.split('.').map(Number)
+  const pb = b.split('.').map(Number)
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0)
+    if (d !== 0) return d
+  }
+  return 0
+}
+
+/** Newest first: by date, then by version. */
+export const CHANGELOG: ChangelogEntry[] = Object.values(files).sort(
+  (a, b) => b.date.localeCompare(a.date) || compareVersions(b.version, a.version),
+)

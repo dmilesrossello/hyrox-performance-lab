@@ -1,9 +1,9 @@
 name: Test and deploy to GitHub Pages
 
+# Pull requests are checked by ci.yml. This workflow only deploys main.
 on:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -11,9 +11,10 @@ permissions:
   pages: write
   id-token: write
 
+# One deploy at a time; a newer push waits instead of cancelling a deploy half way.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -23,7 +24,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: White paper is updated with the engine
-        run: scripts/check-whitepaper.sh "${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}" "${{ github.sha }}"
+        run: scripts/check-whitepaper.sh "${{ github.event.before }}" "${{ github.sha }}"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -32,12 +33,10 @@ jobs:
       - run: npm test
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name != 'pull_request'
         with:
           path: dist
 
   deploy:
-    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     environment:

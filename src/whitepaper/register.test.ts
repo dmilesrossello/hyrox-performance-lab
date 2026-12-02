@@ -11,4 +11,11 @@ describe('white paper register', () => {
     expect(dates).toEqual([...dates].sort().reverse())
     expect(CHANGELOG[0].changes.length).toBeGreaterThan(0)
   })
+  it('gives every change log entry its own version', () => {
+    const versions = CHANGELOG.map((c) => c.version)
+    expect(new Set(versions).size).toBe(versions.length)
+  })
+  it('loads the change log files, oldest at the end', () => {
+    expect(CHANGELOG.map((c) => c.version).slice(-4).reverse()).toEqual(['1.0', '1.1', '1.2', '1.3'])
+  })
 })
