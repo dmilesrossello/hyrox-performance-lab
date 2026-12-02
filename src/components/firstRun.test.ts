@@ -23,6 +23,10 @@ describe('first-run guide', () => {
     expect(d.tests).toHaveLength(1)
     expect(exampleDataState(d).usesExample).toBe(false)
     expect(guideSteps(d).map((s) => s.done)).toEqual([true, true, false])
+    // step 3: own data on a second day starts the progress line
+    d.tests.push({ ...ownTest(), date: '2026-12-08' })
+    expect(guideSteps(d).map((s) => s.done)).toEqual([true, true, true])
+    expect(guideSteps(d)[2]).toMatchObject({ page: 'overview', anchor: 'progress' })
   })
 
   it('drops automatic snapshots made only from example data, keeps ones saved by hand', () => {

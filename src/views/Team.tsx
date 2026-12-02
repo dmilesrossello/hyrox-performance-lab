@@ -3,6 +3,7 @@ import { athletePrediction, teamPredictionFor, useStore } from '../state/store'
 import { Card, Info, NumInput, Stat, TimeInput } from '../components/ui'
 import { newId, type RaceRecord } from '../engine/records'
 import { AccuracyReportView } from './Accuracy'
+import { TeamProgress } from '../components/ProgressPanel'
 import { DIVISIONS, DIVISION_IDS, STATION_META } from '../engine/standards'
 import { formatDuration, formatPace } from '../engine/time'
 
@@ -37,6 +38,8 @@ export function Team() {
         <Stat label="Roxzone" value={formatDuration(t.result.totals.roxzoneSec)} sub={team.roxzone ? 'Team setting' : `From ${A}'s race plan`} />
         {team.targetSec ? <Stat label="Target" value={formatDuration(team.targetSec, { forceHours: true })} sub={t.realisticSec <= team.targetSec ? 'On track' : `${formatDuration(t.realisticSec - team.targetSec)} to find`} tone={t.realisticSec <= team.targetSec ? 'good' : undefined} /> : null}
       </div>
+
+      <TeamProgress />
 
       <div className="grid-2">
         <Card title="Who does what on each station" subtitle="Recommended split gives both of you the same working time, so the faster partner takes more. Type a share to plan your own split.">

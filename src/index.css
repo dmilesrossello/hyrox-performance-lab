@@ -366,6 +366,16 @@ details.more > summary { cursor: pointer; color: var(--text-2); font-size: 13px;
 .arch-detail .btn.link { text-align: left; }
 @media (max-width: 760px) { .arch-detail { position: static; width: auto; margin-top: 10px; box-shadow: none; } }
 
+/* Progress over time (Overview and team page) */
+.prog-head { display: inline-flex; align-items: baseline; gap: 8px; flex-wrap: wrap; justify-content: flex-end; font-size: 13px; }
+.prog-chart { height: 220px; }
+.prog-wait { display: flex; align-items: center; justify-content: center; }
+.prog-trends { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+.prog-tile { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+.prog-tile-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.prog-tile-top .stat-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prog-tile-top .delta { font-size: 12px; white-space: nowrap; }
+.prog-tile-body { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; font-size: 16px; }
 /* ---------- first-run guide and example-data indicator ---------- */
 .example-tag { display: inline-block; margin-top: 3px; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 1px 6px; border-radius: 999px; color: var(--warn); border: 1px solid rgba(227, 176, 75, 0.4); }
 .example-banner { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-radius: var(--radius); border: 1px solid rgba(227, 176, 75, 0.35); background: rgba(227, 176, 75, 0.06); font-size: 13px; }

@@ -62,7 +62,7 @@ export function FirstRunGuide({ goTo }: { goTo: (t: string) => void }) {
               <strong>{s.title}</strong>
               <p className="muted small">{s.text}</p>
               {!s.done && (
-                <button className={`btn xs ${s === next ? 'primary' : 'ghost'}`} onClick={() => goTo(s.page)}>{s.action}</button>
+                <button className={`btn xs ${s === next ? 'primary' : 'ghost'}`} onClick={() => (s.anchor ? document.getElementById(s.anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : goTo(s.page))}>{s.action}</button>
               )}
             </div>
           </li>

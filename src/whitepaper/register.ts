@@ -49,6 +49,7 @@ export const OTHER_ASSUMPTIONS: { label: string; value: string; kind: Kind; text
   { label: 'Easy lap in a watch file', value: '20% slower', kind: 'assumption', text: 'A run lap this much slower than your fast laps (median of the faster half) is easy running, not an interval rep. A continuous run with auto-laps is never an interval test.' },
   { label: 'Short lap = rest', value: 'under 45 s, no distance', kind: 'assumption', text: 'In watch files, a quick lap press without distance (e.g. in the Roxzone) is treated as rest, not a station.' },
   { label: 'Stale test age', value: '120 days', kind: 'assumption', text: 'Tests older than this lower the data-confidence score.' },
+  { label: 'Progress replay', value: 'last 40 days, 120 simulations', kind: 'assumption', text: 'The progress line re-runs the prediction on each day you logged data, using only what existed then and today\'s model settings. Fewer simulated races per day keep it fast, so its range is a guide.' },
 ]
 
 export interface ChangelogEntry {

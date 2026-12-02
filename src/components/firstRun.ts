@@ -46,6 +46,8 @@ export interface GuideStep {
   text: string
   /** Page the step's button opens. */
   page: string
+  /** Element on that page to scroll to (by id). */
+  anchor?: string
   action: string
   done: boolean
 }
@@ -74,12 +76,18 @@ export function guideSteps(data: Pick<AppData, 'tests' | 'races'>): GuideStep[] 
     {
       id: 'progress',
       title: 'Track progress',
-      text: 'Keep logging tests as you train. Predictions are saved daily, and a race result shows how close they were.',
-      page: 'accuracy',
-      action: 'See saved predictions',
-      done: data.races.length > 0,
+      text: 'Keep logging tests as you train. From the second day with your own data, the Progress card below shows how your predicted finish moves.',
+      page: 'overview',
+      anchor: 'progress',
+      action: 'See progress',
+      done: ownDays(data) >= 2,
     },
   ]
+}
+
+/** Distinct days with the athlete's own tests or races (the progress line needs two). */
+export function ownDays(data: Pick<AppData, 'tests' | 'races'>): number {
+  return new Set([...data.tests.filter((t) => !isExampleTest(t)).map((t) => t.date), ...data.races.map((r) => r.date)]).size
 }
 
 const DISMISS_KEY = 'hpl.firstRunGuide.dismissed'

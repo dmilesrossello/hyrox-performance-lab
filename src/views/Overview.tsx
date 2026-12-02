@@ -6,6 +6,7 @@ import { improvementOpportunities } from '../engine/analytics'
 import { STATION_META } from '../engine/standards'
 import { testLabel } from '../engine/records'
 import { C } from '../components/chartTheme'
+import { AthleteProgress } from '../components/ProgressPanel'
 import { ExampleDataBanner, FirstRunGuide } from '../components/FirstRunGuide'
 
 /** One-screen summary for an athlete: the finish time, where it goes, and what to do next. */
@@ -33,6 +34,8 @@ export function Overview({ goTo }: { goTo: (t: string) => void }) {
           <Stat label="Data confidence" value={p.dataQuality.label} sub={`${p.dataQuality.score}/100 from ${data.tests.length} tests`} />
         )}
       </div>
+
+      <AthleteProgress />
 
       <div className="grid-2">
         <Card title="Where the time goes" subtitle="Solid = fresh ability, faded = time lost to fatigue.">
