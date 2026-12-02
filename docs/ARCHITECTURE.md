@@ -49,6 +49,7 @@ flowchart LR
     race["Race simulator"]
     fatigue["Fatigue model"]
     plan["Race plan"]
+    heart_rate["Heart-rate model"]
   end
   subgraph analysis["Analysis"]
     direction TB
@@ -99,6 +100,8 @@ flowchart LR
   venue_data -->|"Roxzone metres"| venues
   fit_decoder -->|"laps, HR, speed"| fit_analysis
   fit_analysis -->|"tests + HR metrics"| records
+  records -->|"HR metrics"| heart_rate
+  heart_rate -->|"HR factors"| prediction
   erg_import -->|"station tests"| records
   records -->|"tests, races"| workspace
   pyrox -->|"benchmark JSON"| benchmarks
@@ -167,7 +170,7 @@ flowchart LR
   classDef reference fill:#1a2216,stroke:#8fbf5a,color:#e8eaed
   class standards,benchmarks,venues reference
   classDef model fill:#13192b,stroke:#5b8def,color:#e8eaed
-  class plan,fatigue,race,prediction,team model
+  class plan,fatigue,race,prediction,heart_rate,team model
   classDef logic fill:#251a14,stroke:#e58a4e,color:#e8eaed
   class accuracy,analytics,levers,target,scenarios,progress logic
   classDef state fill:#1b1f24,stroke:#9aa1ab,color:#e8eaed
@@ -197,7 +200,7 @@ flowchart LR
 | Venue measurements | Sources | Source | Roxzone metres per station for each event, measured by the athlete or shared by others. | (outside the repo) |
 | Record types | Ingest | Transform | The shape of a test, race, profile and prediction snapshot. Everything that enters the app is converted into these. | `src/engine/records.ts` |
 | FIT decoder | Ingest | Transform | Reads session, lap and 1 Hz record messages from a .fit file, entirely in the browser. | `src/engine/fit.ts` |
-| Watch file analysis | Ingest | Transform | Labels laps (run or station), measures aerobic decoupling, cardiac drift, run fade and run-after-station slowdown, and turns the file into tests. | `src/engine/fitAnalysis.ts` |
+| Watch file analysis | Ingest | Transform | Labels laps (run or station), measures aerobic decoupling, cardiac drift, run fade, run-after-station slowdown, steady heart rate, efficiency, heart-rate recovery and station heart rate, and turns the file into tests. | `src/engine/fitAnalysis.ts` |
 | Erg import | Ingest | Transform | Detects CSV columns and turns SkiErg and Row pieces into station tests, with a preview before saving. | `src/engine/ergImport.ts` |
 | Benchmark builder | Ingest | Transform | Offline Python script that builds an importable benchmark JSON from the open pyrox results dataset. | `scripts/pyrox_benchmarks.py` |
 | Workspace | Data | Dataset | Everything saved: one data set per athlete (profile, tests, races, scenarios, prediction snapshots, custom benchmarks, venues, settings) plus the team. Versioned with migrations. | `src/storage/schema.ts` |
@@ -210,7 +213,8 @@ flowchart LR
 | Race plan | Model core | Model | Builds a race plan: base run pace, station times, Roxzone, loads and pacing for one division. | `src/engine/plan.ts` |
 | Fatigue model | Model core | Model | Three fatigue stores (legs, grip, systemic). Each segment adds load, part of it is kept between segments, and each segment slows by how sensitive it is to the current state. Defaults are model assumptions. | `src/engine/model.ts` |
 | Race simulator | Model core | Model | Runs a plan through the race in order: 16 segment times plus Roxzone, with fatigue applied. | `src/engine/race.ts`, `src/engine/time.ts` |
-| Prediction engine | Model core | Model | Turns tests and races into a calibrated plan: Riegel running fit, endurance factor (including heart-rate decoupling), station scaling, personal fatigue from hybrid runs, race calibration, then a seeded Monte Carlo for the range. | `src/engine/prediction.ts`, `src/engine/random.ts`, `src/engine/index.ts` |
+| Prediction engine | Model core | Model | Turns tests and races into a calibrated plan: Riegel running fit, endurance factor, heart-rate factors, station scaling, personal fatigue from hybrid runs, race calibration, then a seeded Monte Carlo for the range. | `src/engine/prediction.ts`, `src/engine/random.ts`, `src/engine/index.ts` |
+| Heart-rate model | Model core | Model | Turns watch-file heart rate into four bounded factors: durability (decoupling) slows late runs, station and run heart rate weight whole-body load (TRIMP), heart-rate recovery sets fatigue clearance, and speed per heartbeat updates an old running test. | `src/engine/heartRate.ts` |
 | Doubles team | Model core | Model | Combines two athletes: runs at the slower partner's pace, station work split by who is faster, doubles station factor. | `src/engine/team.ts` |
 | Accuracy snapshots | Analysis | Logic | Freezes each day's prediction, then compares every earlier snapshot with a real race result to measure error by how far ahead it was made. | `src/engine/accuracy.ts` |
 | Analytics | Analysis | Logic | Fatigue cost, weaknesses against benchmarks, and the time saved per minute of improvement in each area. | `src/engine/analytics.ts` |

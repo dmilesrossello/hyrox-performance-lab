@@ -5,7 +5,8 @@ import { STATION_IDS, STATION_META } from '../engine/standards'
 import { IMBALANCE_PENALTY } from '../engine/team'
 import { GENERIC_ROXZONE_M_PER_STATION } from '../engine/venues'
 import { PROGRESS_MAX_POINTS, PROGRESS_MONTE_CARLO_RUNS, progressDates } from '../engine/progress'
-import { EASY_LAP_FACTOR } from '../engine/fitAnalysis'
+import { EASY_LAP_FACTOR, HR_RECOVERY_MIN_PEAK } from '../engine/fitAnalysis'
+import { HR_MODEL } from '../engine/heartRate'
 import { CHANGELOG, OTHER_ASSUMPTIONS, PARAM_DOCS, type Kind } from './register'
 import type { FatigueModelParams } from '../engine/model'
 
@@ -17,7 +18,7 @@ const SECTIONS = [
   ['stations', 'Station times'],
   ['fatigue', 'The fatigue model'],
   ['personal', 'Personalising fatigue'],
-  ['watch', 'Watch files'],
+  ['watch', 'Watch files and heart rate'],
   ['calibration', 'Learning from races'],
   ['range', 'The likely range'],
   ['roxzone', 'Roxzone'],
@@ -44,6 +45,11 @@ function S({ id, n, children }: { id: string; n: number; children: ReactNode }) 
 const F = ({ children }: { children: ReactNode }) => <pre className="wp-formula">{children}</pre>
 const You = ({ children }: { children: ReactNode }) => <div className="wp-you"><span className="wp-you-tag">Your numbers</span>{children}</div>
 const Tag = ({ kind }: { kind: Kind }) => <span className={`wp-kind ${kind}`}>{KIND_LABEL[kind]}</span>
+
+function fmtEffect(sec: number): string {
+  if (Math.abs(sec) < 1) return 'no change'
+  return `${sec > 0 ? '+' : '-'}${formatDuration(Math.abs(sec))}`
+}
 
 function fmtParam(v: unknown): string {
   if (typeof v === 'number') return String(v)
@@ -121,7 +127,8 @@ export function WhitePaper() {
           <p>The endurance factor sets how fast whole-body (systemic) fatigue builds for you. 1.00 is the model default; 1.20 means it builds 20% faster. It combines up to three signals, multiplied together and averaged (geometric mean) <Tag kind="assumption" />:</p>
           <F>{`from Riegel:      (b - 1) / (${m.defaultRiegelExponent} - 1)                 limits 0.6 - 1.6
 from intervals:   1 + (fade% - 3) / 10                   limits 0.7 - 1.5
-from watch files: 1 + (decoupling% - 5) / 25             limits 0.8 - 1.3`}</F>
+from watch files: 1 + (decoupling% - ${HR_MODEL.typicalDecouplingPct}) / ${Math.round(1 / HR_MODEL.durabilityEnduranceSlope)}             limits ${HR_MODEL.durabilityEnduranceLimits.join(' - ')}`}</F>
+          <p>The watch-file decoupling is pooled over your latest watch files and also slows your late runs directly (section 8).</p>
           <You>
             Endurance factor <strong>{p.running.enduranceFactor.toFixed(2)}x</strong>
             {p.running.intervalDecayPct != null && <> · interval fade {p.running.intervalDecayPct.toFixed(1)}%</>}
@@ -194,8 +201,42 @@ fatigue sensitivity = (geometric mean of factors) ^ (n / (n + 2))`}</F>
             <li><strong>Run reps with recoveries</strong> (a rest lap or a jog lap between fast laps): an interval test from the fast laps only. Laps more than {Math.round((EASY_LAP_FACTOR - 1) * 100)}% slower than your fast laps count as easy (warm-up, cool-down or jog recovery) and are left out <Tag kind="assumption" />.</li>
             <li><strong>A continuous run</strong>, even when the watch splits it into 1 km auto-laps: no interval test, because easy pace says nothing about race pace. Only decoupling and drift are kept. One slow lap (a hill) is not taken for a recovery; it needs a repeating fast, slow, fast, slow pattern.</li>
           </ul>
-          <p>Decoupling, or cardiac drift across the runs when there is no continuous data, feeds the endurance factor (section 4). Heart rate per station is recorded but not yet used in the formulas: once enough sessions exist it can show which stations cost you most, and that would be added here first <Tag kind="assumption" />.</p>
-          <You>{data.tests.filter((t) => t.fit).length} watch file(s) saved. {p.running.decouplingPct != null ? `Latest decoupling or drift: ${p.running.decouplingPct.toFixed(1)}%.` : ''}</You>
+          <h3 className="sub-h">How heart rate changes your prediction</h3>
+          <p>Heart rate shows how hard your body works for a given output, so it says things a stopwatch cannot. Four signals from your watch files change the prediction. Each has limits, counts less while you have few files, and switches off when its data is missing. Files older than {HR_MODEL.windowDays} days are ignored; newer files count more (half-life {HR_MODEL.halfLifeDays} days) <Tag kind="assumption" />.</p>
+          <p><strong>Your maximum heart rate</strong> is the highest heart rate in your files from the last year, the same method as the large marathon study below <Tag kind="source" />. If your files never include a truly maximal effort, it is underestimated. Resting heart rate is not in the files, so {HR_MODEL.restingHr} bpm is assumed <Tag kind="assumption" />.</p>
+          <ol>
+            <li>
+              <strong>Durability (aerobic decoupling).</strong> When heart rate climbs while speed stays the same, you are losing durability. In 82,303 marathon runners, the point where heart rate and speed came apart marked where pace started to fall, and adding it to a fitness-only model cut prediction error from 6.45% to 5.85% (Smyth et al. 2022) <Tag kind="source" />. Your decoupling is the weighted average of your latest three files. A file counts fully when it is a steady effort ({HR_MODEL.steadyBandPctMax[0]}-{HR_MODEL.steadyBandPctMax[1]}% of max heart rate, at least {HR_MODEL.steadyMinMinutes} minutes, halves within {HR_MODEL.steadySpeedTolerancePct}% of each other in speed); a tempo or progression run is left out when you have a steady one, and otherwise counts {HR_MODEL.unsteadyWeight * 100}%, because a speed-up hides drift <Tag kind="assumption" />. It then does two things <Tag kind="assumption" />:
+              <F>{`late-run fatigue:   D = 1 + (decoupling% - ${HR_MODEL.typicalDecouplingPct}) / ${Math.round(1 / HR_MODEL.durabilityRunSlope)}    limits ${HR_MODEL.durabilityRunLimits.join(' - ')}
+                    run i (1-8) fatigue x D ^ ((i - 1) / 3.5): run 1 untouched, run 8 about D squared
+endurance factor:   1 + (decoupling% - ${HR_MODEL.typicalDecouplingPct}) / ${Math.round(1 / HR_MODEL.durabilityEnduranceSlope)}    limits ${HR_MODEL.durabilityEnduranceLimits.join(' - ')}  (section 4)`}</F>
+              With n files, D is pulled toward 1 (D ^ (n / (n + 1))). Measured run fatigue (hybrid runs, benchmark workout runs) is better evidence than a heart-rate proxy, so with k such runs D counts only D ^ (2 / (k + 2)).
+            </li>
+            <li>
+              <strong>Heart-rate cost of each station and run.</strong> Average heart rate on each station and on the runs after run 1, in benchmark workouts and other sessions with stations, as a share of your heart-rate reserve. Training load rises steeply with intensity; Banister's training impulse (TRIMP) weights each minute by e^(1.92 x reserve) <Tag kind="source" />. The reference is an average HYROX: median 171 bpm with a 185 bpm maximum in Brandt et al. (2025) <Tag kind="source" />, which is {Math.round(HR_MODEL.referenceReserve * 100)}% of reserve with a {HR_MODEL.restingHr} bpm rest <Tag kind="assumption" />. A segment you do near your maximum adds more whole-body fatigue than one you control:
+              <F>{`whole-body load of segment x e^(${HR_MODEL.trimpExponent} x (your reserve - ${HR_MODEL.referenceReserve.toFixed(3)}))    limits ${HR_MODEL.costLimits.join(' - ')}, pulled toward 1 with few sessions`}</F>
+            </li>
+            <li>
+              <strong>Heart-rate recovery.</strong> After a hard effort (at least {Math.round(HR_RECOVERY_MIN_PEAK * 100)}% of max) followed by a rest or jog lap of 60 s or more: heart rate at the end of the effort minus heart rate 60 s later. Faster recovery is a marker of better fitness (Buchheit 2014; Daanen et al. 2012) <Tag kind="source" />. It scales how much fatigue clears between segments <Tag kind="assumption" />:
+              <F>{`recovery x (1 + (drop bpm - ${HR_MODEL.typicalRecoveryBpm}) / ${Math.round(1 / HR_MODEL.recoverySlope)})    limits ${HR_MODEL.recoveryLimits.join(' - ')}`}</F>
+            </li>
+            <li>
+              <strong>Aerobic fitness trend.</strong> Speed per heartbeat on steady runs ({HR_MODEL.efficiencyBandPctMax[0]}-{HR_MODEL.efficiencyBandPctMax[1]}% of max) improves as aerobic fitness improves (Friel's efficiency factor; Buchheit 2014) <Tag kind="source" />. When your running test is at least {HR_MODEL.trendMinGapDays} days older than your steady runs of the last {HR_MODEL.trendRecentDays} days, the change since the test (runs within {HR_MODEL.trendBaselineDays} days of it) moves fresh pace by half that change, at most {HR_MODEL.trendLimit * 100}% <Tag kind="assumption" />. Heat, hills and wind also move this number, which is why only half counts.
+            </li>
+          </ol>
+          <You>
+            {p.heartRate.hrMaxBpm ? <>Maximum heart rate used: <strong>{p.heartRate.hrMaxBpm} bpm</strong>. </> : 'No heart-rate maximum yet. '}
+            {p.heartRate.durability ? <>Durability: {p.heartRate.durability.detail} → late-run fatigue x{p.plan.athlete.runDurability?.toFixed(2) ?? '1.00'}, {fmtEffect(p.heartRate.effectSec.durability)}. </> : 'No steady run with heart rate yet, so durability uses the default. '}
+            {Object.keys(p.heartRate.cost).length ? (
+              <>Heart-rate cost ({fmtEffect(p.heartRate.effectSec.cost)}):
+                <ul>{Object.entries(p.heartRate.cost).map(([k, v]) => <li key={k}>{k === 'run' ? 'Runs' : STATION_META[k as keyof typeof STATION_META].name}: {v!.detail} → load x{v!.factor.toFixed(2)}</li>)}</ul>
+              </>
+            ) : 'No station heart rate from a hybrid session yet. '}
+            {p.heartRate.recovery ? <>Recovery: {p.heartRate.recovery.detail} → x{p.heartRate.recovery.factor.toFixed(2)}, {fmtEffect(p.heartRate.effectSec.recovery)}. </> : 'No heart-rate recovery measured yet (needs rest or jog laps after hard reps). '}
+            {p.heartRate.trend ? <>Fitness trend: {p.heartRate.trend.detail} → fresh pace x{p.heartRate.trend.factor.toFixed(3)}, {fmtEffect(p.heartRate.effectSec.trend)}. </> : ''}
+            In total heart rate moves your prediction by <strong>{fmtEffect(p.heartRate.effectSec.total)}</strong>.
+          </You>
+          <You>{data.tests.filter((t) => t.fit).length} watch file(s) saved.</You>
         </S>
 
         <S id="calibration" n={9}>
@@ -305,7 +346,10 @@ test trend      = (latest result - first result) / first result, for tests logge
             <li>Brandt et al. (2025), Frontiers in Physiology 16:1519240. Simulated HYROX race, n = 11: runs 5, 6 and 8 were slowest.</li>
             <li>Box Life Magazine, 700,000 HYROX results analysed (data: pyrox-client): finish-time medians by division, linked on the Benchmarks page.</li>
             <li>Roxzone times by finish bracket: third-party analysis of one event (Utrecht, n = 825).</li>
-            <li>Aerobic decoupling (Pa:HR) and the 5% guideline: widely used endurance coaching metric (Friel, TrainingPeaks).</li>
+            <li>Aerobic decoupling (Pa:HR), the 5% guideline and the efficiency factor: widely used endurance coaching metrics (Friel, TrainingPeaks).</li>
+            <li>Smyth, B., Maunder, E., Meyler, S., Hunter, B., Muniz-Pumares, D. (2022). Decoupling of internal and external workload during a marathon: an analysis of durability in 82,303 recreational runners. Sports Medicine 52. Brandt et al. (2025) also report HYROX heart rate: median average 171 bpm and maximum 185 bpm, with about 80% of the race at "very hard" intensity.</li>
+            <li>Banister, E. W. (1991). Modeling elite athletic performance. In: Physiological Testing of Elite Athletes. Training impulse (TRIMP) weighting e^(1.92 x).</li>
+            <li>Buchheit, M. (2014). Monitoring training status with HR measures: do all roads lead to Rome? Frontiers in Physiology 5:73. Daanen, H. A. et al. (2012). A systematic review on heart-rate recovery to monitor changes in training status in athletes. IJSPP 7(3).</li>
             <li>FIT file format: Garmin FIT SDK protocol (public).</li>
           </ul>
         </S>

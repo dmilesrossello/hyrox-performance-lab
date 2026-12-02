@@ -212,6 +212,15 @@ export interface AthleteFactors {
   enduranceFactor: number
   /** Per-run fatigue multipliers from hybrid running tests (index 0..7, run 1 unused). */
   runTransitionFactor: number[]
+  /**
+   * Heart-rate durability (from aerobic decoupling in watch files, 1 = default). Late runs feel it
+   * most: run i (0..7) has its fatigue multiplied by runDurability^(i / 3.5), so the average is ~x.
+   */
+  runDurability?: number
+  /** Heart-rate cost per segment (from station / run heart rate in watch files): scales systemic load. */
+  systemicLoadFactor?: Partial<Record<SegmentType, number>>
+  /** Heart-rate recovery between efforts (from watch files): multiplies recoveryCapacity (1 = default). */
+  hrRecovery?: number
 }
 
 export interface RacePlan {

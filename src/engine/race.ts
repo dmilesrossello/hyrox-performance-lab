@@ -104,10 +104,11 @@ export function pacingOffsets(plan: RacePlan): number[] {
 
 export function evaluateRace(plan: RacePlan): RaceResult {
   const { model, controls, athlete } = plan
+  const recovery = athlete.recoveryCapacity * (athlete.hrRecovery ?? 1)
   const retention: FatigueVector = {
-    legs: Math.pow(model.retention.legs, athlete.recoveryCapacity),
-    grip: Math.pow(model.retention.grip, athlete.recoveryCapacity),
-    systemic: Math.pow(model.retention.systemic, athlete.recoveryCapacity),
+    legs: Math.pow(model.retention.legs, recovery),
+    grip: Math.pow(model.retention.grip, recovery),
+    systemic: Math.pow(model.retention.systemic, recovery),
   }
   const offsets = pacingOffsets(plan)
   const doubles = plan.division.format === 'doubles'
@@ -130,10 +131,11 @@ export function evaluateRace(plan: RacePlan): RaceResult {
 
   const addLoad = (type: SegmentType, workSec: number, intensity: number) => {
     const l = model.load[type]
+    const hrCost = athlete.systemicLoadFactor?.[type] ?? 1
     const minutes = workSec / 60
     const next: FatigueVector = { legs: 0, grip: 0, systemic: 0 }
     for (const d of DIMS) {
-      const endurance = d === 'systemic' ? athlete.enduranceFactor : 1
+      const endurance = d === 'systemic' ? athlete.enduranceFactor * hrCost : 1
       next[d] = F[d] * retention[d] + l[d] * minutes * intensity * endurance
     }
     F = next
@@ -149,6 +151,7 @@ export function evaluateRace(plan: RacePlan): RaceResult {
       controls.runFatigue *
       athlete.fatigueSensitivity *
       (athlete.runTransitionFactor[i] ?? 1) *
+      Math.pow(athlete.runDurability ?? 1, i / 3.5) *
       Math.max(0, 1 + run.fatigueAdjPct / 100)
     const runFatigueBefore = { ...F }
     const rPct = slowdownPct('run', runMult)
@@ -262,7 +265,7 @@ export function isolatedTransitionSlowdownPct(plan: RacePlan, id: StationId, sta
   const F: FatigueVector = {
     legs: l.legs * minutes,
     grip: l.grip * minutes,
-    systemic: l.systemic * minutes * athlete.enduranceFactor,
+    systemic: l.systemic * minutes * athlete.enduranceFactor * (athlete.systemicLoadFactor?.[id] ?? 1),
   }
   const s = model.susceptibility.run
   return clamp(DIMS.reduce((acc, d) => acc + s[d] * F[d], 0), 0, model.maxSlowdownPct)

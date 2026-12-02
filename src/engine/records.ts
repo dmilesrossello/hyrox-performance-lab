@@ -53,6 +53,20 @@ export interface FitMetrics {
   /** Benchmark workouts: average heart rate in each station and each run (recorded for analysis). */
   stationHr?: Partial<Record<StationId, number>>
   runHr?: (number | null)[]
+  /** Highest heart rate in the file (bpm). The prediction uses your highest across files as HRmax. */
+  hrMaxBpm?: number | null
+  /** Average heart rate of the steady moving data used for decoupling (bpm). */
+  steadyHr?: number | null
+  /** Minutes of steady moving data used for decoupling. */
+  steadyMin?: number | null
+  /** Speed change between the halves of that steady data (%). Large = not a steady effort. */
+  steadySpeedChangePct?: number | null
+  /** Continuous runs only: metres per minute per heartbeat over the steady data (Friel's efficiency factor). */
+  efficiency?: number | null
+  /** Average heart-rate drop in the first 60 s of rest after hard efforts (bpm). */
+  hrRecoveryBpm?: number | null
+  /** Number of efforts behind hrRecoveryBpm. */
+  hrRecoveryCount?: number
 }
 
 export interface RaceRecord {

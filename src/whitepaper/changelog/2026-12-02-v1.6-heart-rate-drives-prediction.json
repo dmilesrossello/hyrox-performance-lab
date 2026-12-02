@@ -1,0 +1,9 @@
+{
+  "date": "2026-12-02",
+  "version": "1.6",
+  "changes": [
+    "Heart rate from watch files now drives the prediction (section 8): durability (aerobic decoupling, pooled and checked for a steady effort) slows late runs and speeds whole-body fatigue; station and run heart rate weight each segment's whole-body load on Banister's TRIMP curve against the HYROX average of Brandt et al. (2025); heart-rate recovery after hard reps sets how fast fatigue clears; and speed per heartbeat updates an out-of-date running test by up to 3%.",
+    "Decoupling from 0% to 20% now moves a typical finish by about 2 minutes in doubles and 3.5 minutes in singles (was under 1 minute). The white paper shows how many seconds each heart-rate signal adds or saves for you.",
+    "Steady runs without laps now keep their heart-rate data (efficiency, steady heart rate, recovery) when saved."
+  ]
+}

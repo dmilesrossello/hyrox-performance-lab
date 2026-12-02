@@ -6,6 +6,9 @@
  *  - Aerobic decoupling (Pa:HR): speed/HR ratio in the first vs second half of continuous moving
  *    data. Common coaching rule of thumb: under ~5% means good aerobic durability.
  *  - Run-after-station slowdown: each run lap that follows a station lap, against the first run.
+ *  - Heart-rate data for the prediction's heart-rate model (src/engine/heartRate.ts): highest HR,
+ *    steady HR and efficiency (speed per heartbeat) of continuous runs, HR recovery in the first
+ *    60 s of rest after hard efforts, and average HR per station and per run in hybrid sessions.
  *
  * Only run reps separated by recoveries are an interval session. A continuous run split by the
  * watch's auto-lap (every 1 km, say) is not: its easy pace says nothing about race pace.
@@ -40,6 +43,21 @@ export interface FitAnalysis {
   decouplingPct: number | null
   /** Run laps right after a station, slower than the first run by this much. */
   hybrid: { afterStation: StationId; paceSecPerKm: number; slowdownPct: number }[]
+  /** Highest heart rate in the file (records, laps or session). */
+  hrMaxBpm: number | null
+  /** Average HR and minutes of the steady moving data used for decoupling. */
+  steadyHr: number | null
+  steadyMin: number | null
+  /** Speed change from the first to the second half of the steady data (%): a steady effort is near 0. */
+  steadySpeedChangePct: number | null
+  /** Continuous runs only: metres per minute per beat over the steady data. */
+  efficiency: number | null
+  /** Average HR drop over the first 60 s of rest after hard efforts, and how many efforts. */
+  hrRecoveryBpm: number | null
+  hrRecoveryCount: number
+  /** Sessions with stations: average HR per station lap, and per run lap (in order). */
+  stationHr: Partial<Record<StationId, number>>
+  runHr: (number | null)[]
 }
 
 /** A lap looks like running if the watch says so, or it moves at running speed over a real distance. */
@@ -118,16 +136,119 @@ export function analyseFit(act: FitActivity, roles: LapRole[]): FitAnalysis {
   const hybrid = fresh
     ? runLaps.slice(1).filter((r) => r.afterStation).map((r) => ({ afterStation: r.afterStation!, paceSecPerKm: r.paceSecPerKm, slowdownPct: (r.paceSecPerKm / fresh - 1) * 100 }))
     : []
-  return { runLaps, fadePct, cardiacDriftPct, decouplingPct: decoupling(act), hybrid }
+  const base = { runLaps, fadePct, cardiacDriftPct, decouplingPct: decoupling(act), hybrid }
+
+  // ---- heart-rate data ----
+  const hrs = [act.maxHr, ...act.laps.map((l) => l.maxHr), ...act.records.map((r) => r.hr)].filter((x): x is number => x != null && x > 60 && x < 240)
+  const hrMaxBpm = hrs.length ? Math.max(...hrs) : null
+  const pts = steadySamples(act)
+  const steadyHr = pts.length >= 600 ? pts.reduce((a, r) => a + r.hr!, 0) / pts.length : null
+  const steadyMin = pts.length >= 600 ? (pts[pts.length - 1].t - pts[0].t) / 60 : null
+  const meanSpeed = (xs: typeof pts) => xs.reduce((a, r) => a + r.speed!, 0) / xs.length
+  const half = Math.floor(pts.length / 2)
+  const steadySpeedChangePct = pts.length >= 600 ? (meanSpeed(pts.slice(half)) / meanSpeed(pts.slice(0, half)) - 1) * 100 : null
+  const hasStations = roles.some(isStation)
+  const continuous = !hasStations && !roles.includes('rest') && intervalReps(act, base as FitAnalysis, roles).length === 0
+  const efficiency = continuous && steadyHr ? (pts.reduce((a, r) => a + r.speed!, 0) / pts.length) * 60 / steadyHr : null
+  const rec = hrRecovery(act, roles, hrMaxBpm)
+  const stationHr: Partial<Record<StationId, number>> = {}
+  const runHr: (number | null)[] = []
+  if (hasStations) {
+    act.laps.forEach((l, i) => {
+      const r = roles[i]
+      if (isStation(r) && l.avgHr) stationHr[r] = l.avgHr
+      if (r === 'run') runHr.push(l.avgHr)
+    })
+  }
+  return { ...base, hrMaxBpm, steadyHr, steadyMin, steadySpeedChangePct, efficiency, hrRecoveryBpm: rec.bpm, hrRecoveryCount: rec.count, stationHr, runHr }
+}
+
+/** Moving samples with heart rate (speed > 1.5 m/s, HR > 60). */
+function steadySamples(act: FitActivity) {
+  return act.records.filter((r) => r.hr && r.hr > 60 && r.speed != null && r.speed > 1.5)
 }
 
 /** Pa:HR decoupling over moving samples (speed > 1.5 m/s, HR present). Needs 10+ minutes of data. */
 export function decoupling(act: FitActivity): number | null {
-  const pts = act.records.filter((r) => r.hr && r.hr > 60 && r.speed != null && r.speed > 1.5)
+  const pts = steadySamples(act)
   if (pts.length < 600) return null
   const half = Math.floor(pts.length / 2)
   const ratio = (xs: typeof pts) => xs.reduce((a, r) => a + r.speed!, 0) / xs.reduce((a, r) => a + r.hr!, 0)
   return (ratio(pts.slice(0, half)) / ratio(pts.slice(half)) - 1) * 100
+}
+
+/**
+ * Heart-rate recovery: for each work lap (run or station) followed by a rest lap of 60 s or more,
+ * the peak HR in the last 10 s of work minus the HR 60 s into the rest. Only hard efforts count
+ * (peak at least HR_RECOVERY_MIN_PEAK of the file's highest HR), as recovery after easy work says little.
+ */
+export const HR_RECOVERY_MIN_PEAK = 0.85
+
+export function hrRecovery(act: FitActivity, roles: LapRole[], hrMax: number | null): { bpm: number | null; count: number } {
+  if (!hrMax || !act.records.length) return { bpm: null, count: 0 }
+  const drops: number[] = []
+  const hrAt = (t: number) => {
+    let best: number | null = null
+    let bestDt = 4
+    for (const r of act.records) {
+      const dt = Math.abs(r.t - t)
+      if (r.hr && dt < bestDt) {
+        best = r.hr
+        bestDt = dt
+      }
+    }
+    return best
+  }
+  act.laps.forEach((l, i) => {
+    const next = act.laps[i + 1]
+    if (!next || roles[i] === 'rest' || roles[i] === 'ignore' || roles[i + 1] !== 'rest' || next.timerSec < 60) return
+    const end = l.startSec + l.elapsedSec
+    const peakHrs = act.records.filter((r) => r.hr && r.t >= end - 10 && r.t <= end).map((r) => r.hr!)
+    if (!peakHrs.length) return
+    const peak = Math.max(...peakHrs)
+    const after = hrAt(end + 60)
+    if (after == null || peak < HR_RECOVERY_MIN_PEAK * hrMax) return
+    drops.push(peak - after)
+  })
+  return drops.length ? { bpm: drops.reduce((a, b) => a + b, 0) / drops.length, count: drops.length } : { bpm: null, count: 0 }
+}
+
+/** Everything from an analysed file that the prediction uses, for TestRecord.fit. */
+export function fitMetrics(fileName: string, a: FitAnalysis): FitMetrics {
+  const m: FitMetrics = {
+    fileName,
+    decouplingPct: a.decouplingPct,
+    cardiacDriftPct: a.cardiacDriftPct,
+    fadePct: a.fadePct,
+    hrMaxBpm: a.hrMaxBpm,
+    steadyHr: a.steadyHr,
+    steadyMin: a.steadyMin,
+    steadySpeedChangePct: a.steadySpeedChangePct,
+    efficiency: a.efficiency,
+    hrRecoveryBpm: a.hrRecoveryBpm,
+    hrRecoveryCount: a.hrRecoveryCount,
+  }
+  if (Object.keys(a.stationHr).length) {
+    m.stationHr = a.stationHr
+    m.runHr = a.runHr
+  }
+  return m
+}
+
+/**
+ * A file that gives no test (a steady run, say) is still kept as a custom 'Watch: heart rate'
+ * record so its durability, efficiency and recovery data reach the prediction.
+ */
+export function watchOnlyRecord(act: FitActivity, a: FitAnalysis, fileName: string): TestRecord {
+  const t = emptyTest('custom', (act.startTime ?? new Date()).toISOString().slice(0, 10))
+  t.distanceM = act.totalDistanceM
+  t.resultSec = Math.round(act.totalElapsedSec ?? 0)
+  t.avgHr = act.avgHr
+  t.maxHr = act.maxHr
+  t.customName = 'Watch: durability'
+  t.notes = `From watch file ${fileName}`
+  t.fit = fitMetrics(fileName, a)
+  return t
 }
 
 /**
@@ -168,7 +289,7 @@ export function fitToTests(act: FitActivity, a: FitAnalysis, fileName: string, r
   const date = (act.startTime ?? new Date()).toISOString().slice(0, 10)
   const note = `From watch file ${fileName}`
   const out: TestRecord[] = []
-  const fit: FitMetrics = { fileName, decouplingPct: a.decouplingPct, cardiacDriftPct: a.cardiacDriftPct, fadePct: a.fadePct }
+  const fit: FitMetrics = fitMetrics(fileName, a)
   // Benchmark workout pattern: one stage_sim test carries everything (it already measures run-after-station decay).
   const bench = roles ? benchmarkSplits(act, roles, runDistanceM) : null
   if (bench) {
@@ -178,7 +299,7 @@ export function fitToTests(act: FitActivity, a: FitAnalysis, fileName: string, r
     t.resultSec = bench.splits.reduce((x, y) => x + y, 0)
     t.avgHr = act.avgHr
     t.maxHr = act.maxHr
-    t.fit = { ...fit, stationHr: bench.stationHr, runHr: bench.runHr }
+    t.fit = { ...fit, stationHr: { ...fit.stationHr, ...bench.stationHr }, runHr: bench.runHr }
     t.notes = `${note}. ${t.reps}-stage benchmark workout read from laps.`
     return [t]
   }

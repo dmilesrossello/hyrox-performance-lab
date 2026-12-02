@@ -96,7 +96,7 @@ export function setAllRunPaces(plan: RacePlan, paceSec: number): RacePlan {
 
 /**
  * Calculator linked to tests: fitness values (run base paces, station base times, personal fatigue
- * factors) come from the prediction built from tests; everything the athlete set in the calculator
+ * factors, heart-rate factors) come from the prediction built from tests; everything the athlete set in the calculator
  * (what-if sliders, overrides, breaks, rest, per-segment adjustments, loads, Roxzone, pacing,
  * recovery capacity) is kept.
  */
@@ -109,6 +109,9 @@ export function linkPlanToPrediction(userPlan: RacePlan, predicted: RacePlan): R
     fatigueSensitivity: predicted.athlete.fatigueSensitivity,
     enduranceFactor: predicted.athlete.enduranceFactor,
     runTransitionFactor: [...predicted.athlete.runTransitionFactor],
+    runDurability: predicted.athlete.runDurability,
+    systemicLoadFactor: predicted.athlete.systemicLoadFactor ? { ...predicted.athlete.systemicLoadFactor } : undefined,
+    hrRecovery: predicted.athlete.hrRecovery,
   }
   return p
 }
