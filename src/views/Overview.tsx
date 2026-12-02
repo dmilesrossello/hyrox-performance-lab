@@ -7,6 +7,7 @@ import { STATION_META } from '../engine/standards'
 import { testLabel } from '../engine/records'
 import { C } from '../components/chartTheme'
 import { AthleteProgress } from '../components/ProgressPanel'
+import { ExampleDataBanner, FirstRunGuide } from '../components/FirstRunGuide'
 
 /** One-screen summary for an athlete: the finish time, where it goes, and what to do next. */
 export function Overview({ goTo }: { goTo: (t: string) => void }) {
@@ -20,6 +21,8 @@ export function Overview({ goTo }: { goTo: (t: string) => void }) {
 
   return (
     <div className="stack">
+      <FirstRunGuide goTo={goTo} />
+      <ExampleDataBanner goTo={goTo} />
       <div className="kpis">
         <Stat label="Predicted finish" value={formatDuration(t.totalSec, { forceHours: true })} sub={`${formatDuration(p.optimisticSec, { forceHours: true })} to ${formatDuration(p.conservativeSec, { forceHours: true })} likely`} />
         <Stat label="Running" value={formatDuration(t.runSec)} sub={`${formatPace(t.avgRunPaceSec)} average`} />

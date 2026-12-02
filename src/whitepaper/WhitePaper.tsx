@@ -5,6 +5,7 @@ import { STATION_IDS, STATION_META } from '../engine/standards'
 import { IMBALANCE_PENALTY } from '../engine/team'
 import { GENERIC_ROXZONE_M_PER_STATION } from '../engine/venues'
 import { PROGRESS_MAX_POINTS, PROGRESS_MONTE_CARLO_RUNS, progressDates } from '../engine/progress'
+import { EASY_LAP_FACTOR } from '../engine/fitAnalysis'
 import { CHANGELOG, OTHER_ASSUMPTIONS, PARAM_DOCS, type Kind } from './register'
 import type { FatigueModelParams } from '../engine/model'
 
@@ -190,7 +191,8 @@ fatigue sensitivity = (geometric mean of factors) ^ (n / (n + 2))`}</F>
           <ul>
             <li><strong>Benchmark workout</strong>: laps going run, SkiErg, run, sled push... in race order (short lap presses without distance count as rest) become one benchmark workout. Each run is scaled to the race distance; each station time is the lap time. That gives fatigued station times and real run-after-station slowdown, which section 7 turns into fresh station times and personal fatigue factors. The average heart rate of each station and run is stored with it.</li>
             <li><strong>Other sessions with stations</strong>: each run straight after a station becomes a hybrid-run test.</li>
-            <li><strong>Plain run laps</strong>: an interval test.</li>
+            <li><strong>Run reps with recoveries</strong> (a rest lap or a jog lap between fast laps): an interval test from the fast laps only. Laps more than {Math.round((EASY_LAP_FACTOR - 1) * 100)}% slower than your fast laps count as easy (warm-up, cool-down or jog recovery) and are left out <Tag kind="assumption" />.</li>
+            <li><strong>A continuous run</strong>, even when the watch splits it into 1 km auto-laps: no interval test, because easy pace says nothing about race pace. Only decoupling and drift are kept. One slow lap (a hill) is not taken for a recovery; it needs a repeating fast, slow, fast, slow pattern.</li>
           </ul>
           <p>Decoupling, or cardiac drift across the runs when there is no continuous data, feeds the endurance factor (section 4). Heart rate per station is recorded but not yet used in the formulas: once enough sessions exist it can show which stations cost you most, and that would be added here first <Tag kind="assumption" />.</p>
           <You>{data.tests.filter((t) => t.fit).length} watch file(s) saved. {p.running.decouplingPct != null ? `Latest decoupling or drift: ${p.running.decouplingPct.toFixed(1)}%.` : ''}</You>

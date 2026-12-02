@@ -35,7 +35,7 @@ export function AthleteProgress() {
   const base = predictionBase(data)
   const key = JSON.stringify(['a', data.tests, data.races, data.manual, data.activePlan.division, data.activePlan.model, data.settings.useCalibration])
   const pts = useReplay(key, () => replayProgress({ base, tests: data.tests, races: data.races, useCalibration: data.settings.useCalibration }))
-  return <ProgressPanel points={pts} targetSec={data.profile.targetSec} tests={data.tests} />
+  return <div id="progress"><ProgressPanel points={pts} targetSec={data.profile.targetSec} tests={data.tests} /></div>
 }
 
 /** Progress for the doubles team (shown on the team page): both partners replayed to the same days. */

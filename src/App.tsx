@@ -15,6 +15,7 @@ import { Accuracy } from './views/Accuracy'
 import { Architecture } from './views/Architecture'
 import { formatDuration } from './engine/time'
 import { TEAM_ID } from './storage/schema'
+import { ExampleDataTag } from './components/FirstRunGuide'
 
 const I = (d: string) => (
   <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
@@ -147,7 +148,7 @@ function Shell() {
               </div>
               {tab !== 'overview' && (
                 <div className="head-kpi">
-                  <div><span className="muted small">Predicted</span><strong>{formatDuration(prediction.realistic.totals.totalSec, { forceHours: true })}</strong></div>
+                  <div><span className="muted small">Predicted</span><strong>{formatDuration(prediction.realistic.totals.totalSec, { forceHours: true })}</strong><ExampleDataTag /></div>
                 </div>
               )}
             </header>

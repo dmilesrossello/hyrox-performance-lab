@@ -220,7 +220,7 @@ flowchart LR
 | Progress replay | Analysis | Logic | Replays the prediction on each day a test or race was logged, using only the data known that day, plus the trend of each repeated test. | `src/engine/progress.ts` |
 | App state | App | App | Holds the workspace in memory, recomputes the prediction, race plan, team and snapshots when data changes, and autosaves. | `src/state/store.tsx` |
 | App shell & UI kit | App | App | Navigation, profile switcher, dark theme and shared inputs and charts used by every page. | `src/App.tsx`, `src/main.tsx`, `src/index.css`, `src/components/ui.tsx`, `src/components/chartTheme.ts` |
-| Overview | Pages | Page | Predicted finish and range, progress over time, where the time goes, biggest gains and the next test to do. | `src/views/Overview.tsx`, `src/components/ProgressPanel.tsx` |
+| Overview | Pages | Page | Predicted finish and range, progress over time, where the time goes, biggest gains and the next test to do. A new profile gets a three-step getting-started guide and a clear notice while the prediction still uses example data. | `src/views/Overview.tsx`, `src/components/FirstRunGuide.tsx`, `src/components/firstRun.ts`, `src/components/ProgressPanel.tsx` |
 | Race plan | Pages | Page | Every segment editable, linked to tests by default, with venue Roxzone and fatigue controls. | `src/views/Calculator.tsx`, `src/components/RoxzonePanel.tsx` |
 | Prediction | Pages | Page | Optimistic, realistic and conservative times and how they were built. | `src/views/Prediction.tsx` |
 | Tests & uploads | Pages | Page | Log tests and races, upload watch files and erg CSVs. | `src/views/Testing.tsx`, `src/components/FitImportPanel.tsx` |

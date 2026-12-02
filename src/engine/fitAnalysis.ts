@@ -6,12 +6,32 @@
  *  - Aerobic decoupling (Pa:HR): speed/HR ratio in the first vs second half of continuous moving
  *    data. Common coaching rule of thumb: under ~5% means good aerobic durability.
  *  - Run-after-station slowdown: each run lap that follows a station lap, against the first run.
+ *
+ * Only run reps separated by recoveries are an interval session. A continuous run split by the
+ * watch's auto-lap (every 1 km, say) is not: its easy pace says nothing about race pace.
  */
 import type { FitActivity, FitLap } from './fit'
 import { STATION_IDS, type StationId } from './standards'
 import { emptyTest, type FitMetrics, type TestRecord } from './records'
 
 export type LapRole = 'run' | 'rest' | 'ignore' | StationId
+
+/**
+ * Model assumption: a run lap this much slower than your fast laps (the median of the faster half)
+ * is easy running, a jog recovery, warm-up or cool-down, not an interval rep.
+ */
+export const EASY_LAP_FACTOR = 1.2
+
+const lapPace = (l: FitLap) => (l.distanceM && l.distanceM >= 200 && l.timerSec > 0 ? l.timerSec / (l.distanceM / 1000) : null)
+
+/** Pace (s/km) above which a lap counts as easy: EASY_LAP_FACTOR x the median of the faster half. */
+function easyPaceCutoff(paces: number[]): number | null {
+  if (!paces.length) return null
+  const fast = [...paces].sort((a, b) => a - b).slice(0, Math.ceil(paces.length / 2))
+  const mid = fast.length / 2
+  const median = fast.length % 2 ? fast[Math.floor(mid)] : (fast[mid - 1] + fast[mid]) / 2
+  return median * EASY_LAP_FACTOR
+}
 
 export interface FitAnalysis {
   runLaps: { lap: FitLap; paceSecPerKm: number; afterStation: StationId | null }[]
@@ -37,7 +57,38 @@ export function guessRoles(act: FitActivity): LapRole[] {
   const nonRun = work.filter((i) => roles[i] !== 'run')
   const alternates = nonRun.length >= 2 && nonRun.length <= 8 && work.every((i, k) => (roles[i] === 'run') === (k % 2 === 0))
   if (alternates) nonRun.forEach((i, k) => (roles[i] = STATION_IDS[k]))
+  markJogRecoveries(act, roles)
   return roles
+}
+
+/**
+ * Reps with jog recoveries: an easy run lap between two fast run laps is a recovery (rest). Only
+ * when the pattern repeats (fast, jog, fast, jog...), so one slow hilly lap in an easy run stays a run.
+ */
+function markJogRecoveries(act: FitActivity, roles: LapRole[]) {
+  const pace = act.laps.map((l, i) => (roles[i] === 'run' ? lapPace(l) : null))
+  const cutoff = easyPaceCutoff(pace.filter((p): p is number => p != null))
+  if (cutoff == null) return
+  const fast = (i: number) => pace[i] != null && pace[i]! < cutoff
+  const jogs = pace.map((_, i) => i).filter((i) => pace[i] != null && pace[i]! >= cutoff && fast(i - 1) && fast(i + 1))
+  if (jogs.length < 2) return
+  const span = pace.slice(jogs[0] - 1, jogs[jogs.length - 1] + 2)
+  const fastInSpan = span.filter((p) => p != null && p < cutoff).length
+  if (jogs.length >= fastInSpan - 1) jogs.forEach((i) => (roles[i] = 'rest'))
+}
+
+/**
+ * The interval reps in a session: run laps (not easy) with a recovery lap (rest) between at least
+ * two of them. A continuous run, auto-lapped or not, has no reps and returns [].
+ */
+export function intervalReps(act: FitActivity, a: FitAnalysis, roles: LapRole[]): FitAnalysis['runLaps'] {
+  const pos = new Map(act.laps.map((l, i) => [l, i]))
+  const idx = a.runLaps.map((r) => pos.get(r.lap) ?? -1)
+  const hasRecovery = idx.some((i, k) => k > 0 && roles.slice(idx[k - 1] + 1, i).includes('rest'))
+  if (!hasRecovery) return []
+  const cutoff = easyPaceCutoff(a.runLaps.map((r) => r.paceSecPerKm))
+  const work = a.runLaps.filter((r) => cutoff == null || r.paceSecPerKm < cutoff)
+  return work.length >= 2 ? work : []
 }
 
 const isStation = (r: LapRole): r is StationId => (STATION_IDS as readonly string[]).includes(r)
@@ -107,8 +158,10 @@ export function benchmarkSplits(act: FitActivity, roles: LapRole[], runDistanceM
 
 /**
  * Tests to save from an analysed activity. A benchmark-workout pattern (see benchmarkSplits) becomes
- * one benchmark workout test. Otherwise plain run laps become an interval test (paces per km);
- * in a session with stations, each run straight after a station becomes a hybrid-run test instead.
+ * one benchmark workout test. Otherwise run reps with recoveries between them become an interval test
+ * (paces per km, easy warm-up / cool-down laps left out); a continuous run (e.g. auto-laps every 1 km)
+ * gives no test here, only durability metrics. In a session with stations, each run straight after a
+ * station becomes a hybrid-run test instead.
  * Durability metrics ride along on the first saved test so the prediction can use them.
  */
 export function fitToTests(act: FitActivity, a: FitAnalysis, fileName: string, roles?: LapRole[], runDistanceM = 1000): TestRecord[] {
@@ -130,14 +183,15 @@ export function fitToTests(act: FitActivity, a: FitAnalysis, fileName: string, r
     return [t]
   }
   const stationGaps = a.runLaps.some((r) => r.afterStation)
-  if (a.runLaps.length >= 2 && !stationGaps) {
+  const reps = stationGaps ? [] : intervalReps(act, a, roles ?? guessRoles(act))
+  if (reps.length >= 2) {
     const t = emptyTest('intervals', date)
-    t.splitsSec = a.runLaps.map((r) => Math.round(r.paceSecPerKm))
+    t.splitsSec = reps.map((r) => Math.round(r.paceSecPerKm))
     t.resultSec = Math.round(t.splitsSec.reduce((x, y) => x + y, 0) / t.splitsSec.length)
     t.avgHr = act.avgHr
     t.maxHr = act.maxHr
     t.fit = fit
-    t.notes = `${note}. ${a.runLaps.length} run laps, paces normalised to per-km.`
+    t.notes = `${note}. ${reps.length} run reps, paces normalised to per-km.`
     out.push(t)
   }
   for (const h of a.hybrid) {

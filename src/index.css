@@ -370,3 +370,20 @@ details.more > summary { cursor: pointer; color: var(--text-2); font-size: 13px;
 .prog-tile-top .stat-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prog-tile-top .delta { font-size: 12px; white-space: nowrap; }
 .prog-tile-body { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; font-size: 16px; }
+/* ---------- first-run guide and example-data indicator ---------- */
+.example-tag { display: inline-block; margin-top: 3px; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 1px 6px; border-radius: 999px; color: var(--warn); border: 1px solid rgba(227, 176, 75, 0.4); }
+.example-banner { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-radius: var(--radius); border: 1px solid rgba(227, 176, 75, 0.35); background: rgba(227, 176, 75, 0.06); font-size: 13px; }
+.example-banner > div:first-child { flex: 1 1 320px; }
+.example-banner strong { color: var(--warn); }
+.guide { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
+.guide-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.guide-head p { margin: 4px 0 0; }
+.guide-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; }
+.guide-step { display: flex; gap: 10px; padding: 12px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line); }
+.guide-step.next { border-color: var(--line-2); }
+.guide-step.done { opacity: 0.6; }
+.guide-num { flex: none; width: 22px; height: 22px; border-radius: 999px; display: grid; place-items: center; font-family: var(--mono); font-size: 12px; font-weight: 700; background: var(--surface-3); color: var(--text-2); }
+.guide-step.next .guide-num { background: var(--primary); color: var(--accent-ink); }
+.guide-step.done .guide-num { background: rgba(69, 201, 138, 0.16); color: var(--good); }
+.guide-body { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.guide-body p { margin: 0; }
