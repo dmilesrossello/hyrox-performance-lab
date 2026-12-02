@@ -55,7 +55,7 @@ export function architectureMarkdown(): string {
     '<!-- Generated from src/architecture/graph.ts by `npm run diagram`. Do not edit by hand. -->',
     '',
     'How HYROX Performance Lab fits together, from what goes in (left) to what you see and how it ships (right).',
-    'The same map is interactive in the app under **Insights → System map**: click any box to see its files and connections.',
+    'The same map is interactive in the app under **Method → System map**: click any box to see its files and connections.',
     '',
     '**To change it:** edit `src/architecture/graph.ts` (nodes, edges, lanes), run `npm run diagram`, and commit both files.',
     'Tests fail if a source file is on no node, a listed file no longer exists, or this page is out of date.',

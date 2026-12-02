@@ -92,7 +92,7 @@ export function WhitePaper() {
           <ul>
             <li><Tag kind="standard" /> official HYROX race distances, weights and order.</li>
             <li><Tag kind="source" /> a formula or figure from published research or a named dataset.</li>
-            <li><Tag kind="assumption" /> our own estimate where no good published number exists. These are editable in Settings and listed in section 16.</li>
+            <li><Tag kind="assumption" /> our own estimate where no good published number exists. These are editable under Method → Data & settings and listed in section 16.</li>
           </ul>
           <p>The flow is: <strong>tests → fresh ability</strong> (how fast you are when not tired) → <strong>fatigue model</strong> (how much each segment slows you given what came before) → <strong>race time</strong> → <strong>range</strong> (how sure we are).</p>
         </S>
@@ -136,7 +136,7 @@ from watch files: 1 + (decoupling% - 5) / 25             limits 0.8 - 1.3`}</F>
                      x (race weight / test weight) ^ w
 q and w are set per station (section 16).
 A test done tired is reduced by ${m.fatiguedTestPenaltyPct}%.`}</F>
-          <p>Untested stations use the manual estimate on the Prediction page. A multi-stage benchmark workout can also supply station times (section 7).</p>
+          <p>Untested stations use the manual estimate on the Likely range page (Race section). A multi-stage benchmark workout can also supply station times (section 7).</p>
           <You>
             {tested}/8 stations from tests.
             <ul className="wp-cols">{STATION_IDS.map((id) => <li key={id}>{STATION_META[id].name}: {formatDuration(p.stations[id].baseSec)} <span className="muted">({p.stations[id].source === 'test' ? `test ${p.stations[id].testDate}` : p.stations[id].source === 'simulation' ? 'benchmark workout' : 'manual estimate'})</span></li>)}</ul>
@@ -262,16 +262,16 @@ in range   = share of results between the optimistic and conservative times (sho
           <p>These are shown for the last prediction before each race, and separately for predictions made in race week, 2-4 weeks, 1-2 months and 2-6 months ahead, so you can see how early the prediction becomes reliable. Results are also split by model version, to check whether changes helped, and by segment when a race is logged with splits.</p>
           <p>A caveat: with two athletes and a few races a season, this measures how far off the model is and which way it leans. It cannot statistically prove accuracy; that needs many more races. All snapshots can be exported as CSV for a fuller study.</p>
           <You>{data.predictions.length} prediction(s) saved for {name}, {data.races.length} result(s) logged. Team: {workspace.teamSnapshots.length} prediction(s), {workspace.teamResults.length} result(s).</You>
-          <p><strong>Progress over time</strong> (Overview and team page): the snapshots above record what the app said on each day, but they only start when you start using it, and they change when the model changes. The progress line instead re-runs today's model for every day on which you logged a test or race, using only what you had logged by then, and that day as "today" for how old each test is <Tag kind="assumption" />:</p>
+          <p><strong>Progress over time</strong> (Progress page and team page): the snapshots above record what the app said on each day, but they only start when you start using it, and they change when the model changes. The progress line instead re-runs today's model for every day on which you logged a test or race, using only what you had logged by then, and that day as "today" for how old each test is <Tag kind="assumption" />:</p>
           <F>{`finish on day D = full prediction from tests and races dated on or before D
 team on day D   = both partners replayed to day D, combined with the doubles model (section 12)
 test trend      = (latest result - first result) / first result, for tests logged twice or more`}</F>
-          <p>So a test added later never changes an earlier point, and the line moves only because your results moved. The last {PROGRESS_MAX_POINTS} days with data are shown, each with {PROGRESS_MONTE_CARLO_RUNS} simulated races instead of 300, so the shaded range is a guide. Tests are grouped as on the Tests page: the same kind and distance, or the same station.</p>
+          <p>So a test added later never changes an earlier point, and the line moves only because your results moved. The last {PROGRESS_MAX_POINTS} days with data are shown, each with {PROGRESS_MONTE_CARLO_RUNS} simulated races instead of 300, so the shaded range is a guide. Tests are grouped as on the Log page: the same kind and distance, or the same station.</p>
           <You>{days.length >= 2 ? `${name}: ${days.length} days with data, from ${days[0]} to ${days[days.length - 1]}.` : `${name} has data on ${days.length} day(s); a second day starts the line.`}</You>
         </S>
 
         <S id="register" n={16}>
-          <p>Every model setting, its current value, and what kind of number it is. Edit them in Settings; this table always shows the live values.</p>
+          <p>Every model setting, its current value, and what kind of number it is. Edit them under Method → Data & settings; this table always shows the live values.</p>
           <div className="table-wrap">
             <table className="data-table">
               <thead><tr><th>Setting</th><th>Value</th><th>Kind</th><th>Meaning</th></tr></thead>

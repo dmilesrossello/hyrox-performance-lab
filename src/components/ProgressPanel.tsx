@@ -29,7 +29,7 @@ function useReplay(key: string, run: () => ProgressPoint[]): ProgressPoint[] | n
   return cache.get(key) ?? null
 }
 
-/** Progress for the active athlete (shown on Overview). */
+/** Progress for the active athlete (shown on the Progress page). */
 export function AthleteProgress() {
   const { data } = useStore()
   const base = predictionBase(data)

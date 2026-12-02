@@ -1,6 +1,6 @@
 # Prediction methodology
 
-> The in-app **White paper** (Insights → White paper, source `src/whitepaper/`) is the athlete-facing version of this page and shows each athlete's live numbers. Keep both in step (see `CLAUDE.md`).
+> The in-app **White paper** (Method → White paper, source `src/whitepaper/`) is the athlete-facing version of this page and shows each athlete's live numbers. Keep both in step (see `CLAUDE.md`).
 
 HYROX Performance Lab predicts a race from timed training samples. This page explains every step
 and labels what is evidence, what is a standard formula, and what is a model assumption.
@@ -160,7 +160,7 @@ full prediction is re-run with only the tests and races dated on or before that 
 the model) and 120 simulated races per point instead of 300, so the range is a guide (assumption). The
 team line replays both partners to the same days and combines them with the doubles model. Test trends
 group repeated tests like the Tests page history (same kind, distance or station), need two or more
-results, and show latest vs first result in %. Shown on Overview and on the team page.
+results, and show latest vs first result in %. Shown on the Progress page and on the team page.
 
 ## Sources
 

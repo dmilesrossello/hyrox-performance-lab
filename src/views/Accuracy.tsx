@@ -9,10 +9,10 @@ import { download, toCSV } from '../storage/export'
 
 const signed = (sec: number) => `${sec >= 0 ? '+' : '-'}${formatDuration(Math.abs(sec))}`
 
-/** Athlete accuracy page (Insights). */
+/** Athlete accuracy page (Progress section). */
 export function Accuracy() {
   const { data } = useStore()
-  return <AccuracyReportView snapshots={data.predictions} races={data.races} who={data.profile.name || 'you'} logHint="Log each race under Tests & uploads → Races & simulations." />
+  return <AccuracyReportView snapshots={data.predictions} races={data.races} who={data.profile.name || 'you'} logHint="Log each race under Train → Log → Races & simulations." />
 }
 
 export function AccuracyReportView({ snapshots, races, who, logHint }: { snapshots: PredictionSnapshot[]; races: RaceRecord[]; who: string; logHint: string }) {

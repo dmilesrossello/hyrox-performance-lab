@@ -112,20 +112,21 @@ export const NODES: ArchNode[] = [
 
   // ---------------- App ----------------
   { id: 'store', label: 'App state', kind: 'state', lane: 'app', row: 2.5, files: ['src/state/store.tsx'], summary: 'Holds the workspace in memory, recomputes the prediction, race plan, team and snapshots when data changes, and autosaves.' },
-  { id: 'shell', label: 'App shell & UI kit', kind: 'state', lane: 'app', row: 4.5, files: ['src/App.tsx', 'src/main.tsx', 'src/index.css', 'src/components/ui.tsx', 'src/components/chartTheme.ts'], summary: 'Navigation, profile switcher, dark theme and shared inputs and charts used by every page.' },
+  { id: 'shell', label: 'App shell & UI kit', kind: 'state', lane: 'app', row: 4.5, files: ['src/App.tsx', 'src/main.tsx', 'src/index.css', 'src/components/ui.tsx', 'src/components/chartTheme.ts'], summary: 'Top bar with four sections (Race, Train, Progress, Method) and their tabs, profile switcher, dark theme and shared inputs and charts used by every page.' },
 
   // ---------------- Pages ----------------
-  { id: 'p-overview', label: 'Overview', kind: 'page', lane: 'pages', row: 0, files: ['src/views/Overview.tsx', 'src/components/FirstRunGuide.tsx', 'src/components/firstRun.ts', 'src/components/ProgressPanel.tsx'], summary: 'Predicted finish and range, progress over time, where the time goes, biggest gains and the next test to do. A new profile gets a three-step getting-started guide and a clear notice while the prediction still uses example data.' },
+  { id: 'p-overview', label: 'Race summary', kind: 'page', lane: 'pages', row: 0, files: ['src/views/Overview.tsx', 'src/components/FirstRunGuide.tsx', 'src/components/firstRun.ts'], summary: 'One big predicted finish with its likely range and target, a strip of how the race time is spent, and the next three moves: biggest gain, prediction confidence and progress. A new profile gets a three-step getting-started guide and a clear notice while the prediction still uses example data.' },
   { id: 'p-plan', label: 'Race plan', kind: 'page', lane: 'pages', row: 1, files: ['src/views/Calculator.tsx', 'src/components/RoxzonePanel.tsx'], summary: 'Every segment editable, linked to tests by default, with venue Roxzone and fatigue controls.' },
-  { id: 'p-prediction', label: 'Prediction', kind: 'page', lane: 'pages', row: 2, files: ['src/views/Prediction.tsx'], summary: 'Optimistic, realistic and conservative times and how they were built.' },
-  { id: 'p-tests', label: 'Tests & uploads', kind: 'page', lane: 'pages', row: 3, files: ['src/views/Testing.tsx', 'src/components/FitImportPanel.tsx'], summary: 'Log tests and races, upload watch files and erg CSVs.' },
+  { id: 'p-prediction', label: 'Likely range', kind: 'page', lane: 'pages', row: 2, files: ['src/views/Prediction.tsx'], summary: 'Optimistic, realistic and conservative times and how they were built.' },
+  { id: 'p-tests', label: 'Log training', kind: 'page', lane: 'pages', row: 3, files: ['src/views/Testing.tsx', 'src/components/FitImportPanel.tsx'], summary: 'Log tests and races, upload watch files and erg CSVs.' },
   { id: 'p-target', label: 'Target', kind: 'page', lane: 'pages', row: 4, files: ['src/views/Target.tsx'], summary: 'What it takes to hit a finish time.' },
   { id: 'p-scenarios', label: 'Scenarios', kind: 'page', lane: 'pages', row: 5, files: ['src/views/Scenarios.tsx'], summary: 'Saved plans and comparisons.' },
-  { id: 'p-analytics', label: 'Analytics', kind: 'page', lane: 'pages', row: 6, files: ['src/views/Analytics.tsx'], summary: 'Fatigue, weaknesses and where time is won.' },
+  { id: 'p-analytics', label: 'Where to gain', kind: 'page', lane: 'pages', row: 6, files: ['src/views/Analytics.tsx'], summary: 'Fatigue, weaknesses and where time is won.' },
   { id: 'p-accuracy', label: 'Accuracy', kind: 'page', lane: 'pages', row: 7, files: ['src/views/Accuracy.tsx'], summary: 'Saved predictions against real results.' },
   { id: 'p-benchmarks', label: 'Benchmarks', kind: 'page', lane: 'pages', row: 8, files: ['src/views/Benchmarks.tsx'], summary: 'Reference times with their sources.' },
-  { id: 'p-settings', label: 'Settings & data', kind: 'page', lane: 'pages', row: 9, files: ['src/views/DataSettings.tsx'], summary: 'Profile, export and import, and every model assumption.' },
+  { id: 'p-settings', label: 'Data & settings', kind: 'page', lane: 'pages', row: 9, files: ['src/views/DataSettings.tsx'], summary: 'Profile, export and import, and every model assumption.' },
   { id: 'p-team', label: 'Team view', kind: 'page', lane: 'pages', row: 10, files: ['src/views/Team.tsx'], summary: 'D-Molition doubles prediction, team progress over time, work split and team accuracy.' },
+  { id: 'p-progress', label: 'Progress', kind: 'page', lane: 'pages', row: 11, files: ['src/views/Progress.tsx', 'src/components/ProgressPanel.tsx'], summary: 'Predicted finish replayed over time, the trend of each repeated test and the latest things logged.' },
 
   // ---------------- Docs & delivery ----------------
   { id: 'whitepaper', label: 'White paper', kind: 'doc', lane: 'delivery', row: 0.5, files: ['src/whitepaper/WhitePaper.tsx'], summary: 'Plain-language explanation of every calculation, shown with the athlete\'s own live numbers.' },
@@ -207,7 +208,8 @@ export const EDGES: ArchEdge[] = [
   { from: 'scenarios', to: 'p-scenarios', label: 'comparison' },
   { from: 'accuracy', to: 'p-accuracy', label: 'error by lead time' },
   { from: 'accuracy', to: 'p-team', label: 'team accuracy' },
-  { from: 'progress', to: 'p-overview', label: 'finish over time' },
+  { from: 'progress', to: 'p-progress', label: 'finish over time' },
+  { from: 'store', to: 'p-progress', label: 'live data', minor: true },
   { from: 'progress', to: 'p-team', label: 'team progress' },
   { from: 'fit-analysis', to: 'p-tests', label: 'lap preview' },
 

@@ -13,6 +13,6 @@
 - Never invent benchmark data; cite sources and label assumptions. Never commit secrets.
 - Engine code stays pure TypeScript in `src/engine/` with tests in `src/engine/__tests__/`.
 - **System map must stay current.** `src/architecture/graph.ts` is the diagram of how everything connects
-  (shown in the app under Insights → System map). When you add, move or rename a module, add a data flow,
+  (shown in the app under Method → System map). When you add, move or rename a module, add a data flow,
   or build something marked planned, update its nodes and edges, run `npm run diagram` to regenerate
   `docs/ARCHITECTURE.md`, and commit both. Tests fail if a `src/` file is on no node or the doc is stale.

@@ -3,7 +3,7 @@
 <!-- Generated from src/architecture/graph.ts by `npm run diagram`. Do not edit by hand. -->
 
 How HYROX Performance Lab fits together, from what goes in (left) to what you see and how it ships (right).
-The same map is interactive in the app under **Insights → System map**: click any box to see its files and connections.
+The same map is interactive in the app under **Method → System map**: click any box to see its files and connections.
 
 **To change it:** edit `src/architecture/graph.ts` (nodes, edges, lanes), run `npm run diagram`, and commit both files.
 Tests fail if a source file is on no node, a listed file no longer exists, or this page is out of date.
@@ -66,17 +66,18 @@ flowchart LR
   end
   subgraph pages["Pages"]
     direction TB
-    p_overview["Overview"]
+    p_overview["Race summary"]
     p_plan["Race plan"]
-    p_prediction["Prediction"]
-    p_tests["Tests & uploads"]
+    p_prediction["Likely range"]
+    p_tests["Log training"]
     p_target["Target"]
     p_scenarios["Scenarios"]
-    p_analytics["Analytics"]
+    p_analytics["Where to gain"]
     p_accuracy["Accuracy"]
     p_benchmarks["Benchmarks"]
-    p_settings["Settings & data"]
+    p_settings["Data & settings"]
     p_team["Team view"]
+    p_progress["Progress"]
   end
   subgraph delivery["Docs & delivery"]
     direction TB
@@ -146,7 +147,8 @@ flowchart LR
   scenarios -->|"comparison"| p_scenarios
   accuracy -->|"error by lead time"| p_accuracy
   accuracy -->|"team accuracy"| p_team
-  progress -->|"finish over time"| p_overview
+  progress -->|"finish over time"| p_progress
+  store -->|"live data"| p_progress
   progress -->|"team progress"| p_team
   fit_analysis -->|"lap preview"| p_tests
   store -->|"live numbers"| whitepaper
@@ -173,7 +175,7 @@ flowchart LR
   classDef state fill:#1b1f24,stroke:#9aa1ab,color:#e8eaed
   class store,shell state
   classDef page fill:#14171b,stroke:#646b75,color:#e8eaed
-  class p_overview,p_plan,p_prediction,p_tests,p_target,p_scenarios,p_analytics,p_accuracy,p_benchmarks,p_settings,p_team page
+  class p_overview,p_plan,p_prediction,p_tests,p_target,p_scenarios,p_analytics,p_accuracy,p_benchmarks,p_settings,p_team,p_progress page
   classDef doc fill:#26210f,stroke:#e3b04b,color:#e8eaed
   class whitepaper,register,methodology,system_map doc
   classDef pipeline fill:#261519,stroke:#ef6b6b,color:#e8eaed
@@ -219,18 +221,19 @@ flowchart LR
 | Scenarios | Analysis | Logic | Saved race plans compared side by side, segment by segment. | `src/engine/scenarios.ts` |
 | Progress replay | Analysis | Logic | Replays the prediction on each day a test or race was logged, using only the data known that day, plus the trend of each repeated test. | `src/engine/progress.ts` |
 | App state | App | App | Holds the workspace in memory, recomputes the prediction, race plan, team and snapshots when data changes, and autosaves. | `src/state/store.tsx` |
-| App shell & UI kit | App | App | Navigation, profile switcher, dark theme and shared inputs and charts used by every page. | `src/App.tsx`, `src/main.tsx`, `src/index.css`, `src/components/ui.tsx`, `src/components/chartTheme.ts` |
-| Overview | Pages | Page | Predicted finish and range, progress over time, where the time goes, biggest gains and the next test to do. A new profile gets a three-step getting-started guide and a clear notice while the prediction still uses example data. | `src/views/Overview.tsx`, `src/components/FirstRunGuide.tsx`, `src/components/firstRun.ts`, `src/components/ProgressPanel.tsx` |
+| App shell & UI kit | App | App | Top bar with four sections (Race, Train, Progress, Method) and their tabs, profile switcher, dark theme and shared inputs and charts used by every page. | `src/App.tsx`, `src/main.tsx`, `src/index.css`, `src/components/ui.tsx`, `src/components/chartTheme.ts` |
+| Race summary | Pages | Page | One big predicted finish with its likely range and target, a strip of how the race time is spent, and the next three moves: biggest gain, prediction confidence and progress. A new profile gets a three-step getting-started guide and a clear notice while the prediction still uses example data. | `src/views/Overview.tsx`, `src/components/FirstRunGuide.tsx`, `src/components/firstRun.ts` |
 | Race plan | Pages | Page | Every segment editable, linked to tests by default, with venue Roxzone and fatigue controls. | `src/views/Calculator.tsx`, `src/components/RoxzonePanel.tsx` |
-| Prediction | Pages | Page | Optimistic, realistic and conservative times and how they were built. | `src/views/Prediction.tsx` |
-| Tests & uploads | Pages | Page | Log tests and races, upload watch files and erg CSVs. | `src/views/Testing.tsx`, `src/components/FitImportPanel.tsx` |
+| Likely range | Pages | Page | Optimistic, realistic and conservative times and how they were built. | `src/views/Prediction.tsx` |
+| Log training | Pages | Page | Log tests and races, upload watch files and erg CSVs. | `src/views/Testing.tsx`, `src/components/FitImportPanel.tsx` |
 | Target | Pages | Page | What it takes to hit a finish time. | `src/views/Target.tsx` |
 | Scenarios | Pages | Page | Saved plans and comparisons. | `src/views/Scenarios.tsx` |
-| Analytics | Pages | Page | Fatigue, weaknesses and where time is won. | `src/views/Analytics.tsx` |
+| Where to gain | Pages | Page | Fatigue, weaknesses and where time is won. | `src/views/Analytics.tsx` |
 | Accuracy | Pages | Page | Saved predictions against real results. | `src/views/Accuracy.tsx` |
 | Benchmarks | Pages | Page | Reference times with their sources. | `src/views/Benchmarks.tsx` |
-| Settings & data | Pages | Page | Profile, export and import, and every model assumption. | `src/views/DataSettings.tsx` |
+| Data & settings | Pages | Page | Profile, export and import, and every model assumption. | `src/views/DataSettings.tsx` |
 | Team view | Pages | Page | D-Molition doubles prediction, team progress over time, work split and team accuracy. | `src/views/Team.tsx` |
+| Progress | Pages | Page | Predicted finish replayed over time, the trend of each repeated test and the latest things logged. | `src/views/Progress.tsx`, `src/components/ProgressPanel.tsx` |
 | White paper | Docs & delivery | Docs | Plain-language explanation of every calculation, shown with the athlete's own live numbers. | `src/whitepaper/WhitePaper.tsx` |
 | Assumptions register | Docs & delivery | Docs | Every model setting with its source label, plus the dated change log that sets the model version. | `src/whitepaper/register.ts` |
 | Methodology docs | Docs & delivery | Docs | Developer write-up of the model and the working rules for anyone (or any agent) changing the code. | `docs/METHODOLOGY.md`, `README.md`, `CLAUDE.md` |
