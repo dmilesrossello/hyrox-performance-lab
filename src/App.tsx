@@ -12,6 +12,7 @@ import { DataSettings } from './views/DataSettings'
 import { Team } from './views/Team'
 import { WhitePaper } from './whitepaper/WhitePaper'
 import { Accuracy } from './views/Accuracy'
+import { Architecture } from './views/Architecture'
 import { formatDuration } from './engine/time'
 import { TEAM_ID } from './storage/schema'
 
@@ -43,6 +44,7 @@ const GROUPS: { label: string; pages: Page[] }[] = [
       { id: 'analytics', label: 'Analytics', title: 'Analytics', sub: 'Fatigue, weaknesses and where time is won.', icon: I('M4 20V10M10 20V4M16 20v-7M22 20H2') },
       { id: 'accuracy', label: 'Accuracy', title: 'Prediction accuracy', sub: 'Saved predictions compared with real results.', icon: I('M20 6 9 17l-5-5') },
       { id: 'whitepaper', label: 'White paper', title: 'White paper', sub: 'How every number is calculated, with your own data.', icon: I('M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6') },
+      { id: 'system', label: 'System map', title: 'System map', sub: 'How every part of the app connects, from your data to the prediction.', icon: I('M5 5h5v5H5zM14 14h5v5h-5zM14 5h5v5h-5zM10 7.5h4M16.5 10v4') },
       { id: 'benchmarks', label: 'Benchmarks', title: 'Benchmarks', sub: 'Reference times with their sources.', icon: I('M5 21V5l7-2 7 2v16l-7-2z') },
       { id: 'data', label: 'Settings', title: 'Settings & data', sub: 'Profile, export and model assumptions.', icon: I('M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12h2M3 12h2M12 3v2M12 19v2') },
     ],
@@ -158,6 +160,7 @@ function Shell() {
             {tab === 'target' && <Target />}
             {tab === 'whitepaper' && <WhitePaper />}
             {tab === 'accuracy' && <Accuracy />}
+            {tab === 'system' && <Architecture />}
             {tab === 'benchmarks' && <Benchmarks />}
             {tab === 'data' && <DataSettings />}
           </>

@@ -44,6 +44,8 @@ Live app: https://dmilesrossello.github.io/hyrox-performance-lab/
   running vs station combinations, all solved through the fatigue model.
 - **Benchmarks**: sourced data only, labelled official, third-party, scientific or estimated. Import more
   with `scripts/pyrox_benchmarks.py`.
+- **System map**: an interactive diagram of how every part connects (Insights → System map), defined in
+  `src/architecture/graph.ts` and exported to [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) with `npm run diagram`.
 - **Data**: everything persists in the browser. You can edit and delete records, export JSON or CSV, and
   import a backup.
 
