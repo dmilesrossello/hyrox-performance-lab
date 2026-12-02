@@ -62,6 +62,11 @@ src/state/      React store: live evaluation and prediction
 src/views/      Calculator, Testing, Prediction, Scenarios, Analytics, Target, Benchmarks, Data & Model
 ```
 
+## Working with several agents
+
+Several agents can build features in parallel, one branch and PR each. Rules for agents: [AGENTS.md](AGENTS.md).
+How to run them: [docs/PARALLEL_AGENTS.md](docs/PARALLEL_AGENTS.md).
+
 ## Run locally
 
 ```bash

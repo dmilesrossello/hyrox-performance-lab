@@ -1,0 +1,37 @@
+name: CI
+
+# Runs on every pull request. Each PR gets its own concurrency group, so parallel agent branches
+# never cancel each other; only an older run of the same PR is cancelled when a new commit lands.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: White paper is updated with the engine
+        run: scripts/check-whitepaper.sh "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}"
+      - name: Agent rules (protected files, schema changes)
+        run: scripts/check-agent-rules.sh "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Tests
+        run: npm test
+      - name: Type-check and build
+        run: npm run build

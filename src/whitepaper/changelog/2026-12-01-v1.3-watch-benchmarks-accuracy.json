@@ -1,0 +1,8 @@
+{
+  "date": "2026-12-01",
+  "version": "1.3",
+  "changes": [
+    "Watch files from a run / station session in race order are saved as a benchmark workout, with heart rate per stage (section 8).",
+    "Automatic prediction snapshots and the Accuracy page (section 15)."
+  ]
+}
